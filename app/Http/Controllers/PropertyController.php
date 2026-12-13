@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\UnitStatus;
+use App\Http\Requests\StorePropertyRequest;
+use App\Http\Requests\UpdatePropertyRequest;
+use App\Models\Property;
+use App\Support\Tenancy;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+
+class PropertyController extends Controller
+{
+    /**
+     * Display a listing of the account's properties.
+     */
+    public function index(Request $request, Tenancy $tenancy): View
+    {
+        Gate::authorize('viewAny', Property::class);
+
+        $account = $tenancy->requireAccount();
+
+        $properties = $account->properties()
+            ->withCount([
+                'units',
+                'units as vacant_units_count' => fn ($query) => $query->where('status', UnitStatus::Vacant),
+            ])
+            ->latest()
+            ->latest('id')
+            ->paginate(9);
+
+        return view('properties.index', [
+            'account' => $account,
+            'properties' => $properties,
+        ]);
+    }
+
+    /**
+     * Show the form for creating a property.
+     */
+    public function create(Tenancy $tenancy): View
+    {
+        Gate::authorize('create', Property::class);
+
+        return view('properties.create', [
+            'account' => $tenancy->requireAccount(),
+        ]);
+    }
+
+    /**
+     * Store a newly created property.
+     */
+    public function store(StorePropertyRequest $request, Tenancy $tenancy): RedirectResponse
+    {
+        $property = $tenancy->requireAccount()
+            ->properties()
+            ->create($request->validated());
+
+        return redirect()
+            ->route('properties.show', $property)
+            ->with('success', 'Property created.');
+    }
+
+    /**
+     * Display the property and its units.
+     */
+    public function show(Property $property, Tenancy $tenancy): View
+    {
+        Gate::authorize('view', $property);
+
+        $property->load([
+            'units' => fn ($query) => $query->orderBy('name')->orderBy('id'),
+        ]);
+
+        $unitStats = [
+            'total' => $property->units->count(),
+            'vacant' => $property->units->filter(fn ($unit) => $unit->status === UnitStatus::Vacant)->count(),
+            'occupied' => $property->units->filter(fn ($unit) => $unit->status === UnitStatus::Occupied)->count(),
+        ];
+
+        return view('properties.show', [
+            'account' => $tenancy->requireAccount(),
+            'property' => $property,
+            'unitStats' => $unitStats,
+        ]);
+    }
+
+    /**
+     * Show the form for editing the property.
+     */
+    public function edit(Property $property, Tenancy $tenancy): View
+    {
+        Gate::authorize('update', $property);
+
+        return view('properties.edit', [
+            'account' => $tenancy->requireAccount(),
+            'property' => $property,
+        ]);
+    }
+
+    /**
+     * Update the property.
+     */
+    public function update(UpdatePropertyRequest $request, Property $property): RedirectResponse
+    {
+        $property->update($request->validated());
+
+        return redirect()
+            ->route('properties.show', $property)
+            ->with('success', 'Property updated.');
+    }
+
+    /**
+     * Soft delete the property and its units.
+     */
+    public function destroy(Property $property): RedirectResponse
+    {
+        Gate::authorize('delete', $property);
+
+        DB::transaction(function () use ($property): void {
+            $property->units()->delete();
+            $property->delete();
+        });
+
+        return redirect()
+            ->route('properties.index')
+            ->with('success', 'Property deleted.');
+    }
+}

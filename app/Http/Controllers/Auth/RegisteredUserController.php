@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Enums\AccountStatus;
+use App\Enums\UserRole;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\RegisterRequest;
+use App\Models\Account;
+use App\Models\User;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+class RegisteredUserController extends Controller
+{
+    /**
+     * Display the registration view.
+     */
+    public function create(): View
+    {
+        return view('auth.register');
+    }
+
+    /**
+     * Handle an incoming registration request.
+     */
+    public function store(RegisterRequest $request): RedirectResponse
+    {
+        $attributes = $request->validated();
+
+        $user = DB::transaction(function () use ($attributes): User {
+            $account = Account::create([
+                'type' => $attributes['account_type'],
+                'name' => $attributes['name'],
+                'currency' => config('app.currency', 'KES'),
+                'status' => AccountStatus::Active,
+                'approved_at' => now(),
+            ]);
+
+            return $account->users()->create([
+                'name' => $attributes['name'],
+                'email' => $attributes['email'],
+                'phone' => $attributes['phone'],
+                'role' => UserRole::Owner,
+                'password' => $attributes['password'],
+            ]);
+        });
+
+        event(new Registered($user));
+
+        Auth::login($user);
+
+        return redirect(route('dashboard', absolute: false));
+    }
+}
