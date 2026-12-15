@@ -37,7 +37,7 @@
                                     <th scope="col" class="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-gray-400">{{ __('Unit') }}</th>
                                     <th scope="col" class="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-gray-400">{{ __('Property') }}</th>
                                     <th scope="col" class="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-gray-400">{{ __('Rent') }}</th>
-                                    <th scope="col" class="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-gray-400">{{ __('Layout') }}</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-gray-400">{{ __('Type') }}</th>
                                     <th scope="col" class="px-6 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-gray-400">{{ __('Status') }}</th>
                                     <th scope="col" class="px-6 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-gray-400">{{ __('Actions') }}</th>
                                 </tr>
@@ -47,9 +47,12 @@
                                     <tr class="transition hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
                                         <td class="whitespace-nowrap px-6 py-4">
                                             <div class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ $unit->name }}</div>
-                                            @if ($unit->floor)
-                                                <div class="text-xs text-slate-500 dark:text-gray-400">{{ __('Floor: :floor', ['floor' => $unit->floor]) }}</div>
-                                            @endif
+                                            <div class="text-xs text-slate-500 dark:text-gray-400">
+                                                {{ $unit->unit_type->label() }}
+                                                @if ($unit->activeTenant)
+                                                    <span class="text-slate-400 dark:text-gray-500">·</span> {{ $unit->activeTenant->name }}
+                                                @endif
+                                            </div>
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4 text-sm text-slate-600 dark:text-gray-300">
                                             <a href="{{ route('properties.show', $unit->property) }}" class="hover:text-indigo-600 dark:hover:text-indigo-400">
@@ -60,13 +63,7 @@
                                             <x-money :amount="$unit->monthly_rent" :currency="$account->currency" />
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4 text-sm text-slate-600 dark:text-gray-300">
-                                            {{ trans_choice(':count bedroom|:count bedrooms', (int) $unit->bedrooms) }}
-                                            &middot;
-                                            {{ __(':count baths', ['count' => rtrim(rtrim((string) $unit->bathrooms, '0'), '.')]) }}
-                                            @if ($unit->size_sqm)
-                                                &middot;
-                                                {{ __(':size m²', ['size' => rtrim(rtrim((string) $unit->size_sqm, '0'), '.')]) }}
-                                            @endif
+                                            {{ $unit->unit_type->label() }}
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             <x-status-badge :status="$unit->status" />
@@ -125,7 +122,7 @@
             :title="__('Delete :unit?', ['unit' => $unit->name])"
             :description="__('The unit will be removed from :property.', ['property' => $unit->property->name])"
             :action="route('properties.units.destroy', [$unit->property, $unit])"
-            confirm-label="{{ __('Delete unit') }}"
+            :confirm-label="__('Delete unit')"
         />
     @endforeach
 </x-app-layout>

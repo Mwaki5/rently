@@ -24,6 +24,33 @@ class User extends Authenticatable
         return $this->belongsTo(Account::class);
     }
 
+    public function isOwner(): bool
+    {
+        return $this->role === UserRole::Owner;
+    }
+
+    public function isTenant(): bool
+    {
+        return $this->role === UserRole::Tenant;
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === UserRole::SuperAdmin;
+    }
+
+    /**
+     * The route that belongs to this user's area of the application.
+     */
+    public function homeRouteName(): string
+    {
+        return match ($this->role) {
+            UserRole::Owner => 'dashboard',
+            UserRole::SuperAdmin => 'admin.dashboard',
+            UserRole::Tenant => 'profile.edit',
+        };
+    }
+
     /**
      * Get the attributes that should be cast.
      *

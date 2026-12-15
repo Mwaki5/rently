@@ -53,7 +53,7 @@
                             <tbody class="divide-y divide-slate-100 dark:divide-gray-800">
                                 @foreach ($properties as $property)
                                     @php
-                                        $location = collect([$property->city, $property->region, $property->country])
+                                        $location = collect([$property->city, $property->region])
                                             ->filter()
                                             ->implode(', ');
                                     @endphp
@@ -64,8 +64,8 @@
                                                 {{ $property->name }}
                                             </a>
 
-                                            @if ($property->address_line_1)
-                                                <div class="mt-0.5 max-w-[14rem] truncate text-xs text-slate-500 dark:text-gray-400">{{ $property->address_line_1 }}</div>
+                                            @if ($property->address_line)
+                                                <div class="mt-0.5 max-w-[14rem] truncate text-xs text-slate-500 dark:text-gray-400">{{ $property->address_line }}</div>
                                             @endif
                                         </td>
 

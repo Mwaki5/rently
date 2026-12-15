@@ -21,12 +21,9 @@ class PropertyFactory extends Factory
         return [
             'account_id' => Account::factory(),
             'name' => fake()->company().' Apartments',
-            'address_line_1' => fake()->streetAddress(),
-            'address_line_2' => null,
+            'address_line' => fake()->streetAddress(),
             'city' => fake()->city(),
             'region' => fake()->city(),
-            'postal_code' => fake()->postcode(),
-            'country' => fake()->country(),
             'description' => fake()->optional()->sentence(),
         ];
     }

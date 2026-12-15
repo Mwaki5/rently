@@ -30,6 +30,11 @@ class Account extends Model
         ];
     }
 
+    public function isActive(): bool
+    {
+        return $this->status === AccountStatus::Active;
+    }
+
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
@@ -43,5 +48,25 @@ class Account extends Model
     public function units(): HasMany
     {
         return $this->hasMany(Unit::class);
+    }
+
+    public function tenants(): HasMany
+    {
+        return $this->hasMany(Tenant::class);
+    }
+
+    public function leases(): HasMany
+    {
+        return $this->hasMany(Lease::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
     }
 }

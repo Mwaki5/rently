@@ -24,7 +24,7 @@
                 <x-stat-card
                     :label="__('Properties')"
                     :value="$stats['properties']"
-                    :hint="trans_choice(':count total unit across the portfolio|:count total units across the portfolio', $stats['units'])"
+                    :hint="trans_choice(':count total unit across the portfolio|:count total units across the portfolio', $stats['units']).' · '.trans_choice(':count active tenant|:count active tenants', $stats['active_tenants'])"
                     tone="indigo"
                 >
                     <x-slot name="icon">
@@ -66,8 +66,8 @@
 
                 <x-stat-card
                     :label="__('Collected this month')"
-                    :hint="__('0% of :month expected rent', ['month' => $stats['month']])"
-                    :progress="0"
+                    :hint="__(':percent% of :month expected rent', ['percent' => $stats['collected_progress'], 'month' => $stats['month']])"
+                    :progress="$stats['collected_progress']"
                     tone="green"
                 >
                     <x-slot name="icon">
@@ -82,34 +82,34 @@
                 </x-stat-card>
 
                 <x-stat-card
-                    :label="__('Expenses this month')"
-                    :hint="__('Running costs recorded for :month', ['month' => $stats['month']])"
-                    tone="red"
+                    :label="__('Outstanding invoices')"
+                    :hint="__('Unpaid or part paid across all leases')"
+                    tone="amber"
                 >
                     <x-slot name="icon">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25M9 16.5v.75m3-3v3M15 12v6m-7.5 3h9a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08M4.5 3.75v16.5h1.5" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                     </x-slot>
 
                     <x-slot name="value">
-                        <x-money :amount="$stats['expenses']" :currency="$account->currency" :precision="0" />
+                        <x-money :amount="$stats['outstanding']" :currency="$account->currency" :precision="0" />
                     </x-slot>
                 </x-stat-card>
 
                 <x-stat-card
-                    :label="__('Net income')"
-                    :hint="$stats['expenses'] > $stats['collected'] ? __('Expenses exceed collected rent') : ($stats['collected'] > $stats['expenses'] ? __('Collected rent exceeds expenses') : __('No income or expenses recorded yet'))"
-                    tone="rose"
+                    :label="__('Deposits held')"
+                    :hint="__('Refundable balances across leases')"
+                    tone="violet"
                 >
                     <x-slot name="icon">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 005.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                         </svg>
                     </x-slot>
 
                     <x-slot name="value">
-                        <x-money :amount="$stats['net_income']" :currency="$account->currency" :precision="0" />
+                        <x-money :amount="$stats['deposits_held']" :currency="$account->currency" :precision="0" />
                     </x-slot>
                 </x-stat-card>
             </div>
@@ -156,7 +156,7 @@
                                             <div class="min-w-0">
                                                 <p class="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ $property->name }}</p>
                                                 <p class="truncate text-xs text-slate-500 dark:text-gray-400">
-                                                    {{ collect([$property->address_line_1, $property->city])->filter()->implode(', ') }}
+                                                    {{ collect([$property->address_line, $property->city])->filter()->implode(', ') }}
                                                 </p>
                                             </div>
 

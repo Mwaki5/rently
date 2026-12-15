@@ -1,0 +1,200 @@
+<?php
+
+use App\Enums\AccountStatus;
+use App\Models\Account;
+use App\Models\Impersonation;
+use App\Models\Property;
+use App\Models\Tenant;
+use App\Models\Unit;
+use App\Models\User;
+use App\Support\Tenancy;
+
+/**
+ * @return array{0: User, 1: Account}
+ */
+function adminTestContext(): array
+{
+    $admin = User::factory()->superAdmin()->create();
+
+    return [$admin, Account::factory()->organisation()->create()];
+}
+
+test('guests are redirected to login from the admin area', function () {
+    $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+    $this->get(route('admin.accounts.index'))->assertRedirect(route('login'));
+    $this->get(route('admin.users.index'))->assertRedirect(route('login'));
+});
+
+test('owners and tenants cannot enter the admin area', function () {
+    $owner = User::factory()->owner()->create();
+    $tenant = User::factory()->for($owner->account)->tenant()->create();
+
+    $this->actingAs($owner)
+        ->get(route('admin.dashboard'))
+        ->assertRedirect(route('dashboard'));
+
+    $this->actingAs($tenant)
+        ->get(route('admin.dashboard'))
+        ->assertRedirect(route('profile.edit'));
+});
+
+test('a super admin sees platform totals across every account', function () {
+    [$admin, $account] = adminTestContext();
+
+    $property = Property::factory()->for($account)->create();
+    $unit = Unit::factory()->forProperty($property)->create();
+
+    Tenant::factory()->forUnit($unit)->create();
+    Tenant::factory()->forUnit($unit)->ended()->create();
+
+    Account::factory()->pending()->create();
+
+    $this->actingAs($admin)
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSee('Platform overview')
+        ->assertSee($account->name)
+        ->assertViewHas('stats', fn (array $stats): bool => $stats['accounts'] === 2
+            && $stats['pending_accounts'] === 1
+            && $stats['active_tenants'] === 1
+            && $stats['properties'] === 1
+            && $stats['units'] === 1);
+});
+
+test('a super admin can list every account and inspect another portfolio', function () {
+    [$admin, $account] = adminTestContext();
+
+    $other = Account::factory()->organisation()->create(['name' => 'Other Portfolio']);
+
+    $property = Property::factory()->for($other)->create(['name' => 'Riverside Court']);
+
+    app(Tenancy::class)->runFor($other, function () use ($property): void {
+        $unit = Unit::factory()->forProperty($property)->create();
+
+        Tenant::factory()->forUnit($unit)->create(['name' => 'Alice Njoroge']);
+    });
+
+    $this->actingAs($admin)
+        ->get(route('admin.accounts.index'))
+        ->assertOk()
+        ->assertSee($account->name)
+        ->assertSee('Other Portfolio');
+
+    $this->actingAs($admin)
+        ->get(route('admin.accounts.show', $other))
+        ->assertOk()
+        ->assertSee('Other Portfolio')
+        ->assertSee('Riverside Court')
+        ->assertSee('Alice Njoroge');
+});
+
+test('a super admin can approve, suspend and reactivate an account', function () {
+    [$admin, $account] = adminTestContext();
+
+    $account->update(['status' => AccountStatus::Pending, 'approved_at' => null]);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.accounts.approve', $account))
+        ->assertRedirect(route('admin.accounts.show', $account));
+
+    expect($account->refresh()->status)->toBe(AccountStatus::Active)
+        ->and($account->approved_at)->not->toBeNull();
+
+    $this->actingAs($admin)
+        ->patch(route('admin.accounts.suspend', $account))
+        ->assertRedirect(route('admin.accounts.show', $account));
+
+    expect($account->refresh()->status)->toBe(AccountStatus::Suspended);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.accounts.reactivate', $account))
+        ->assertRedirect(route('admin.accounts.show', $account));
+
+    expect($account->refresh()->status)->toBe(AccountStatus::Active);
+});
+
+test('a super admin can screen every user on the platform', function () {
+    [$admin, $account] = adminTestContext();
+
+    $owner = User::factory()->for($account)->owner()->create(['name' => 'Demo Owner']);
+
+    $this->actingAs($admin)
+        ->get(route('admin.users.index'))
+        ->assertOk()
+        ->assertSee($admin->name)
+        ->assertSee('Demo Owner')
+        ->assertSee('Platform')
+        ->assertSee($account->name);
+});
+
+test('a super admin can impersonate an owner and return to admin', function () {
+    [$admin, $account] = adminTestContext();
+
+    $owner = User::factory()->for($account)->owner()->create();
+
+    $this->actingAs($admin)
+        ->post(route('admin.users.impersonate', $owner))
+        ->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticatedAs($owner);
+
+    $impersonation = Impersonation::sole();
+
+    expect($impersonation->admin_id)->toBe($admin->id)
+        ->and($impersonation->target_user_id)->toBe($owner->id)
+        ->and($impersonation->ended_at)->toBeNull();
+
+    $this->actingAs($owner)
+        ->withSession([
+            'impersonator_id' => $admin->id,
+            'impersonation_id' => $impersonation->id,
+        ])
+        ->delete(route('impersonation.destroy'))
+        ->assertRedirect(route('admin.dashboard'));
+
+    $this->assertAuthenticatedAs($admin);
+
+    expect($impersonation->refresh()->ended_at)->not->toBeNull();
+});
+
+test('an impersonated user cannot use the admin tools', function () {
+    [$admin, $account] = adminTestContext();
+
+    $owner = User::factory()->for($account)->owner()->create();
+
+    $this->actingAs($owner)
+        ->withSession(['impersonator_id' => $admin->id])
+        ->get(route('admin.dashboard'))
+        ->assertRedirect(route('dashboard'));
+
+    $this->actingAs($owner)
+        ->withSession(['impersonator_id' => $admin->id])
+        ->post(route('admin.users.impersonate', $owner))
+        ->assertRedirect(route('dashboard'));
+});
+
+test('super admins cannot be impersonated', function () {
+    [$admin, $account] = adminTestContext();
+
+    $otherAdmin = User::factory()->superAdmin()->create();
+
+    $this->actingAs($admin)
+        ->post(route('admin.users.impersonate', $otherAdmin))
+        ->assertForbidden();
+
+    expect(Impersonation::count())->toBe(0);
+});
+
+test('an owner cannot impersonate another user', function () {
+    [$admin, $account] = adminTestContext();
+
+    $owner = User::factory()->for($account)->owner()->create();
+    $victim = User::factory()->for($account)->tenant()->create();
+
+    $this->actingAs($owner)
+        ->post(route('admin.users.impersonate', $victim))
+        ->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticatedAs($owner);
+    expect(Impersonation::count())->toBe(0);
+});

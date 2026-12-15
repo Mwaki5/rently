@@ -1,10 +1,12 @@
 @php
     $statuses = \App\Enums\UnitStatus::cases();
+    $types = \App\Enums\UnitType::cases();
     $formKey = $modal ?? null;
     $hasOldInput = $formKey === null || old('_modal') === $formKey;
     $field = fn (string $key, mixed $default = null): mixed => $hasOldInput ? old($key, $default) : $default;
     $fieldErrors = fn (string $key): array => $hasOldInput ? $errors->get($key) : [];
     $prefix = $prefix ?? 'unit-form';
+
 @endphp
 
 <form method="POST" action="{{ $action }}" class="space-y-6">
@@ -25,44 +27,30 @@
 
     <div class="grid gap-6 sm:grid-cols-2">
         <div>
-            <x-input-label :for="$prefix.'-floor'" :value="__('Floor')" />
-            <x-text-input :id="$prefix.'-floor'" name="floor" type="text" class="mt-1 block w-full" :value="$field('floor', $unit->floor ?? '')" placeholder="{{ __('e.g. Ground, 2nd') }}" />
-            <x-input-error class="mt-2" :messages="$fieldErrors('floor')" />
-        </div>
-
-        <div>
-            <x-input-label :for="$prefix.'-status'" :value="__('Status')" required />
-            <x-select-input :id="$prefix.'-status'" name="status" class="mt-1 block w-full" required>
-                @foreach ($statuses as $status)
-                    <option value="{{ $status->value }}" @selected($field('status', $unit->status->value ?? \App\Enums\UnitStatus::Vacant->value) === $status->value)>
-                        {{ $status->label() }}
+            <x-input-label :for="$prefix.'-unit_type'" :value="__('Unit type')" required />
+            <x-select-input :id="$prefix.'-unit_type'" name="unit_type" class="mt-1 block w-full" required>
+                @foreach ($types as $type)
+                    <option value="{{ $type->value }}" @selected($field('unit_type', $unit?->unit_type?->value ?? \App\Enums\UnitType::Other->value) === $type->value)>
+                        {{ $type->label() }}
                     </option>
                 @endforeach
             </x-select-input>
-            <x-input-error class="mt-2" :messages="$fieldErrors('status')" />
-        </div>
-    </div>
-
-    <div class="grid gap-6 sm:grid-cols-2">
-        <div>
-            <x-input-label :for="$prefix.'-bedrooms'" :value="__('Bedrooms')" />
-            <x-text-input :id="$prefix.'-bedrooms'" name="bedrooms" type="number" min="0" max="50" step="1" class="mt-1 block w-full" :value="$field('bedrooms', $unit->bedrooms ?? '')" />
-            <x-input-error class="mt-2" :messages="$fieldErrors('bedrooms')" />
+            <x-input-error class="mt-2" :messages="$fieldErrors('unit_type')" />
         </div>
 
-        <div>
-            <x-input-label :for="$prefix.'-bathrooms'" :value="__('Bathrooms')" />
-            <x-text-input :id="$prefix.'-bathrooms'" name="bathrooms" type="number" min="0" max="50" step="0.5" class="mt-1 block w-full" :value="$field('bathrooms', $unit->bathrooms ?? '')" />
-            <x-input-error class="mt-2" :messages="$fieldErrors('bathrooms')" />
-        </div>
-    </div>
-
-    <div class="grid gap-6 sm:grid-cols-2">
-        <div>
-            <x-input-label :for="$prefix.'-size-sqm'" :value="__('Size (m²)')" />
-            <x-text-input :id="$prefix.'-size-sqm'" name="size_sqm" type="number" min="0" step="0.01" class="mt-1 block w-full" :value="$field('size_sqm', $unit->size_sqm ?? '')" />
-            <x-input-error class="mt-2" :messages="$fieldErrors('size_sqm')" />
-        </div>
+        @if ($unit)
+            <div>
+                <x-input-label :for="$prefix.'-status'" :value="__('Status')" required />
+                <x-select-input :id="$prefix.'-status'" name="status" class="mt-1 block w-full" required>
+                    @foreach ($statuses as $status)
+                        <option value="{{ $status->value }}" @selected($field('status', $unit->status->value) === $status->value)>
+                            {{ $status->label() }}
+                        </option>
+                    @endforeach
+                </x-select-input>
+                <x-input-error class="mt-2" :messages="$fieldErrors('status')" />
+            </div>
+        @endif
 
         <div>
             <x-input-label :for="$prefix.'-monthly-rent'" :value="__('Monthly rent (:currency)', ['currency' => $account->currency])" required />

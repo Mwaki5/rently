@@ -32,9 +32,8 @@ test('an owner can create a property for their account', function () {
 
     $response = $this->actingAs($user)->post(route('properties.store'), [
         'name' => '  Riverside Court  ',
-        'address_line_1' => '  12 River Road  ',
+        'address_line' => '  12 River Road  ',
         'city' => 'Nairobi',
-        'country' => 'Kenya',
         'description' => 'A quiet block near the river.',
     ]);
 
@@ -44,7 +43,7 @@ test('an owner can create a property for their account', function () {
 
     expect($property->account_id)->toBe($user->account_id)
         ->and($property->name)->toBe('Riverside Court')
-        ->and($property->address_line_1)->toBe('12 River Road');
+        ->and($property->address_line)->toBe('12 River Road');
 });
 
 test('creating a property requires a name', function () {
@@ -101,7 +100,7 @@ test('an owner can update their own property', function () {
     $this->actingAs($user)
         ->patch(route('properties.update', $property), [
             'name' => 'New Name',
-            'address_line_1' => $property->address_line_1,
+            'address_line' => $property->address_line,
             'city' => $property->city,
         ])
         ->assertRedirect(route('properties.show', $property));
@@ -117,7 +116,7 @@ test('an owner can not update a property from another account', function () {
     $this->actingAs($user)
         ->patch(route('properties.update', $otherProperty), [
             'name' => 'Changed',
-            'address_line_1' => $otherProperty->address_line_1,
+            'address_line' => $otherProperty->address_line,
         ])
         ->assertNotFound();
 

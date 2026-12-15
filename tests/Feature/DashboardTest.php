@@ -42,8 +42,9 @@ test('the dashboard summarises the authenticated account', function () {
             && $stats['occupancy_rate'] === 33
             && $stats['expected_monthly_rent'] === 48000.0
             && $stats['collected'] === 0.0
-            && $stats['expenses'] === 0.0
-            && $stats['net_income'] === 0.0)
+            && $stats['collected_progress'] === 0
+            && $stats['outstanding'] === 0.0
+            && $stats['deposits_held'] === 0.0)
         ->assertSee($firstProperty->name)
         ->assertSee($secondProperty->name);
 });

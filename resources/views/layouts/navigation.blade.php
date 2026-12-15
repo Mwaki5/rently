@@ -13,38 +13,70 @@
 
         <div class="min-w-0">
             <p class="truncate text-base font-semibold tracking-tight text-white">{{ config('app.name', 'Rently') }}</p>
-            <p class="text-[10px] font-medium uppercase tracking-[0.22em] text-slate-500">{{ __('Rental management') }}</p>
+            <p class="text-[10px] font-medium uppercase tracking-[0.22em] text-slate-500">
+                {{ $navUser?->isSuperAdmin() ? __('Platform admin') : __('Rental management') }}
+            </p>
         </div>
     </div>
 
     <!-- Navigation -->
     <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        <x-sidebar-link :href="route('dashboard')" icon="dashboard" :active="request()->routeIs('dashboard')">
-            {{ __('Dashboard') }}
-        </x-sidebar-link>
+        @if ($navUser?->isSuperAdmin())
+            <x-sidebar-link :href="route('admin.dashboard')" icon="dashboard" :active="request()->routeIs('admin.dashboard')">
+                {{ __('Overview') }}
+            </x-sidebar-link>
 
-        <x-sidebar-link :href="route('properties.index')" icon="building" :active="request()->routeIs('properties.*')">
-            {{ __('Properties') }}
-        </x-sidebar-link>
+            <x-sidebar-link :href="route('admin.accounts.index')" icon="building" :active="request()->routeIs('admin.accounts.*')">
+                {{ __('Accounts') }}
+            </x-sidebar-link>
 
-        <x-sidebar-link :href="route('units.index')" icon="units" :active="request()->routeIs('units.*')">
-            {{ __('Units') }}
-        </x-sidebar-link>
+            <x-sidebar-link :href="route('admin.users.index')" icon="tenants" :active="request()->routeIs('admin.users.*')">
+                {{ __('Users') }}
+            </x-sidebar-link>
+        @elseif ($navUser?->isOwner())
+            <x-sidebar-link :href="route('dashboard')" icon="dashboard" :active="request()->routeIs('dashboard')">
+                {{ __('Dashboard') }}
+            </x-sidebar-link>
+
+            <x-sidebar-link :href="route('properties.index')" icon="building" :active="request()->routeIs('properties.*')">
+                {{ __('Properties') }}
+            </x-sidebar-link>
+
+            <x-sidebar-link :href="route('units.index')" icon="units" :active="request()->routeIs('units.*')">
+                {{ __('Units') }}
+            </x-sidebar-link>
+
+            <x-sidebar-link :href="route('tenants.index')" icon="tenants" :active="request()->routeIs('tenants.*')">
+                {{ __('Tenants') }}
+            </x-sidebar-link>
+
+            <x-sidebar-link :href="route('leases.index')" icon="leases" :active="request()->routeIs('leases.*', 'invoices.*')">
+                {{ __('Leases & invoices') }}
+            </x-sidebar-link>
+
+            <x-sidebar-link :href="route('payments.index')" icon="payments" :active="request()->routeIs('payments.*')">
+                {{ __('Payments') }}
+            </x-sidebar-link>
+        @endif
 
         <div class="my-4 border-t border-white/5" role="presentation"></div>
 
         <x-sidebar-link :href="route('profile.edit')" icon="key" :active="request()->routeIs('profile.*')">
-            {{ __('Change password') }}
+            {{ __('Profile & password') }}
         </x-sidebar-link>
     </nav>
 
     <!-- Account context -->
     <div class="border-t border-white/5 px-5 py-4">
-        <p class="truncate text-xs font-medium text-slate-300">{{ $navAccount?->name ?? config('app.name', 'Rently') }}</p>
-
         @if ($navAccount)
+            <p class="truncate text-xs font-medium text-slate-300">{{ $navAccount->name }}</p>
             <p class="mt-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-500">
                 {{ $navAccount->type->label() }}
+            </p>
+        @else
+            <p class="truncate text-xs font-medium text-slate-300">{{ config('app.name', 'Rently') }}</p>
+            <p class="mt-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-500">
+                {{ $navUser?->role?->label() ?? __('Platform') }}
             </p>
         @endif
     </div>

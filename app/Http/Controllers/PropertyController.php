@@ -74,6 +74,7 @@ class PropertyController extends Controller
 
         $property->load([
             'units' => fn ($query) => $query->orderBy('name')->orderBy('id'),
+            'units.activeTenant',
         ]);
 
         $unitStats = [
@@ -120,6 +121,10 @@ class PropertyController extends Controller
     public function destroy(Property $property): RedirectResponse
     {
         Gate::authorize('delete', $property);
+
+        if ($property->tenants()->active()->exists()) {
+            return back()->with('error', 'End the active tenancies before deleting this property.');
+        }
 
         DB::transaction(function () use ($property): void {
             $property->units()->delete();

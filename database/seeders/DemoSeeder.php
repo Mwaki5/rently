@@ -4,11 +4,17 @@ namespace Database\Seeders;
 
 use App\Enums\AccountStatus;
 use App\Enums\AccountType;
+use App\Enums\PaymentMethod;
+use App\Enums\UnitType;
 use App\Enums\UserRole;
 use App\Models\Account;
 use App\Models\Property;
 use App\Models\Unit;
+use App\Models\User;
+use App\Support\InvoiceIssuer;
+use App\Support\InvoiceLedger;
 use App\Support\Tenancy;
+use App\Support\TenantLifecycle;
 use Illuminate\Database\Seeder;
 
 class DemoSeeder extends Seeder
@@ -43,50 +49,134 @@ class DemoSeeder extends Seeder
 
         $owner->forceFill(['email_verified_at' => now()])->save();
 
+        $admin = User::query()->firstOrCreate(
+            ['email' => 'admin@rently.test'],
+            [
+                'account_id' => null,
+                'name' => 'Platform Admin',
+                'phone' => '+254700000001',
+                'role' => UserRole::SuperAdmin,
+                'password' => 'password123',
+            ],
+        );
+
+        $admin->forceFill(['email_verified_at' => now()])->save();
+
         app(Tenancy::class)->runFor($account, function () use ($account): void {
             $kileleshwa = Property::factory()->for($account)->create([
                 'name' => 'Kileleshwa Heights',
-                'address_line_1' => 'Kirichwa Road',
-                'address_line_2' => 'Off Gitanga Road',
+                'address_line' => 'Kirichwa Road, off Gitanga Road',
                 'city' => 'Nairobi',
                 'region' => 'Nairobi County',
-                'country' => 'Kenya',
                 'description' => 'A quiet residential block with a shared garden and parking.',
             ]);
 
             $westlands = Property::factory()->for($account)->create([
                 'name' => 'Westlands Court',
-                'address_line_1' => 'Ring Road',
+                'address_line' => 'Ring Road',
                 'city' => 'Nairobi',
                 'region' => 'Nairobi County',
-                'country' => 'Kenya',
             ]);
 
             Unit::factory()->forProperty($kileleshwa)->create([
                 'name' => 'A1',
-                'floor' => 'Ground',
-                'bedrooms' => 2,
-                'bathrooms' => 2,
-                'size_sqm' => 82,
+                'unit_type' => UnitType::TwoBDR,
                 'monthly_rent' => 65000,
             ]);
 
-            Unit::factory()->forProperty($kileleshwa)->occupied()->create([
+            $a2 = Unit::factory()->forProperty($kileleshwa)->create([
                 'name' => 'A2',
-                'floor' => 'Ground',
-                'bedrooms' => 1,
-                'bathrooms' => 1,
-                'size_sqm' => 54,
+                'unit_type' => UnitType::OneBDR,
                 'monthly_rent' => 48000,
             ]);
 
-            Unit::factory()->forProperty($westlands)->create([
+            $b1 = Unit::factory()->forProperty($westlands)->create([
                 'name' => 'B1',
-                'floor' => '1st',
-                'bedrooms' => 3,
-                'bathrooms' => 2.5,
-                'size_sqm' => 120,
+                'unit_type' => UnitType::ThreeBDR,
                 'monthly_rent' => 110000,
+            ]);
+
+            app(TenantLifecycle::class)->create($account, [
+                'name' => 'Grace Mwangi',
+                'phone' => '+254798765432',
+                'email' => 'grace@example.test',
+                'id_number' => '28374651',
+                'next_of_kin_name' => 'Mary Mwangi',
+                'next_of_kin_phone' => '+254733555666',
+                'unit_id' => $a2->id,
+                'move_in_date' => now()->subMonths(8)->toDateString(),
+                'monthly_rent' => 48000,
+                'deposit_amount' => 48000,
+                'lease_ends_on' => now()->addMonths(4)->toDateString(),
+                'notes' => 'Pays by M-Pesa on the fifth of each month.',
+            ]);
+
+            $grace = $account->tenants()->where('phone', '+254798765432')->firstOrFail();
+            $graceLease = $grace->activeLease()->firstOrFail();
+
+            $ledger = app(InvoiceLedger::class);
+            $issuer = app(InvoiceIssuer::class);
+
+            $ledger->recordPayment($graceLease->depositInvoice()->firstOrFail(), [
+                'amount' => $graceLease->deposit_amount,
+                'paid_on' => $graceLease->starts_on,
+                'method' => PaymentMethod::Mpesa,
+                'reference' => 'MPESA-DEPOSIT-GRACE',
+            ]);
+
+            $monthsInvoiced = $graceLease->starts_on->diffInMonths(now());
+            $rentInvoice = $graceLease->rentInvoices()->orderBy('period_start')->firstOrFail();
+
+            for ($month = 0; $month <= $monthsInvoiced; $month++) {
+                if ($month > 0) {
+                    $rentInvoice = $issuer->issueNextRent($graceLease);
+                }
+
+                $ledger->recordPayment($rentInvoice, [
+                    'amount' => $rentInvoice->total_amount,
+                    'paid_on' => $rentInvoice->period_start,
+                    'method' => PaymentMethod::Mpesa,
+                    'reference' => 'MPESA-RENT-'.strtoupper($rentInvoice->period_start->format('My')),
+                ]);
+            }
+
+            app(TenantLifecycle::class)->create($account, [
+                'name' => 'Peter Otieno',
+                'phone' => '+254711223344',
+                'email' => 'peter@example.test',
+                'unit_id' => $b1->id,
+                'move_in_date' => now()->subYears(2)->toDateString(),
+                'monthly_rent' => 110000,
+                'deposit_amount' => 110000,
+                'notes' => 'Moved out after a job transfer to Mombasa.',
+            ]);
+
+            $peter = $account->tenants()->where('phone', '+254711223344')->firstOrFail();
+            $peterLease = $peter->activeLease()->firstOrFail();
+
+            $ledger->recordPayment($peterLease->depositInvoice()->firstOrFail(), [
+                'amount' => $peterLease->deposit_amount,
+                'paid_on' => $peterLease->starts_on,
+                'method' => PaymentMethod::BankTransfer,
+                'reference' => 'KCB-DEPOSIT-PETER',
+            ]);
+
+            $peterRent = $peterLease->rentInvoices()->orderBy('period_start')->firstOrFail();
+
+            $ledger->recordPayment($peterRent, [
+                'amount' => $peterRent->total_amount,
+                'paid_on' => $peterRent->period_start,
+                'method' => PaymentMethod::BankTransfer,
+                'reference' => 'KCB-RENT-PETER',
+            ]);
+
+            app(TenantLifecycle::class)->end($peter, now()->subMonths(3), [
+                'damage_amount' => 30000,
+                'damage_notes' => 'Broken window pane and repainting of the living room wall.',
+                'refund_now' => true,
+                'refunded_on' => now()->subMonths(3)->addDay(),
+                'refund_method' => PaymentMethod::BankTransfer,
+                'refund_reference' => 'KCB-REFUND-PETER',
             ]);
         });
     }

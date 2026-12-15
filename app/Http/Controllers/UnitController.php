@@ -24,7 +24,7 @@ class UnitController extends Controller
         $account = $tenancy->requireAccount();
 
         $units = $account->units()
-            ->with('property')
+            ->with(['property', 'activeTenant'])
             ->latest()
             ->latest('id')
             ->paginate(12);
@@ -95,6 +95,10 @@ class UnitController extends Controller
     public function destroy(Property $property, Unit $unit): RedirectResponse
     {
         Gate::authorize('delete', $unit);
+
+        if ($unit->activeTenant()->exists()) {
+            return back()->with('error', 'End the active tenancy before deleting this unit.');
+        }
 
         $unit->delete();
 

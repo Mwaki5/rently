@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UnitType;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -16,10 +17,7 @@ return new class extends Migration
             $table->foreignId('account_id')->constrained()->cascadeOnDelete();
             $table->foreignId('property_id')->constrained()->cascadeOnDelete();
             $table->string('name');
-            $table->string('floor')->nullable();
-            $table->unsignedTinyInteger('bedrooms')->nullable();
-            $table->decimal('bathrooms', 3, 1)->nullable();
-            $table->decimal('size_sqm', 8, 2)->nullable();
+            $table->string('unit_type', 20)->default(UnitType::Other->value);
             $table->decimal('monthly_rent', 12, 2);
             $table->string('status', 20)->default('vacant');
             $table->text('description')->nullable();

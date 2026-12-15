@@ -3,7 +3,7 @@
         <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
             <x-page-header
                 :title="$property->name"
-                :subtitle="collect([$property->address_line_1, $property->address_line_2, $property->city, $property->region, $property->country])->filter()->implode(', ')"
+                :subtitle="collect([$property->address_line, $property->city, $property->region])->filter()->implode(', ')"
             >
                 <button
                     type="button"
@@ -14,22 +14,6 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                     </svg>
                     {{ __('Add unit') }}
-                </button>
-
-                <button
-                    type="button"
-                    x-on:click="$dispatch('open-modal', 'property-edit')"
-                    class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
-                >
-                    {{ __('Edit') }}
-                </button>
-
-                <button
-                    type="button"
-                    x-on:click="$dispatch('open-modal', 'property-delete')"
-                    class="inline-flex items-center rounded-lg border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-600 shadow-sm transition hover:bg-rose-50 dark:border-rose-900 dark:bg-gray-900 dark:text-rose-400 dark:hover:bg-rose-950/40"
-                >
-                    {{ __('Delete') }}
                 </button>
             </x-page-header>
 
@@ -93,21 +77,18 @@
                                     <tr class="transition hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
                                         <td class="whitespace-nowrap px-6 py-4">
                                             <div class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ $unit->name }}</div>
-                                            @if ($unit->floor)
-                                                <div class="text-xs text-slate-500 dark:text-gray-400">{{ __('Floor: :floor', ['floor' => $unit->floor]) }}</div>
-                                            @endif
+                                            <div class="text-xs text-slate-500 dark:text-gray-400">
+                                                {{ $unit->unit_type->label() }}
+                                                @if ($unit->activeTenant)
+                                                    <span class="text-slate-400 dark:text-gray-500">·</span> {{ $unit->activeTenant->name }}
+                                                @endif
+                                            </div>
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4 text-sm font-medium text-gray-900 dark:text-gray-100">
                                             <x-money :amount="$unit->monthly_rent" :currency="$account->currency" />
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4 text-sm text-slate-600 dark:text-gray-300">
-                                            {{ trans_choice(':count bedroom|:count bedrooms', (int) $unit->bedrooms) }}
-                                            &middot;
-                                            {{ __(':count baths', ['count' => rtrim(rtrim((string) $unit->bathrooms, '0'), '.')]) }}
-                                            @if ($unit->size_sqm)
-                                                &middot;
-                                                {{ __(':size m²', ['size' => rtrim(rtrim((string) $unit->size_sqm, '0'), '.')]) }}
-                                            @endif
+                                            {{ $unit->unit_type->label() }}
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             <x-status-badge :status="$unit->status" />
@@ -164,29 +145,6 @@
         ])
     </x-form-modal>
 
-    <x-form-modal
-        name="property-edit"
-        :title="__('Edit property')"
-        :subtitle="$property->name"
-        :show="old('_modal') === 'property-edit'"
-    >
-        @include('properties.partials.form', [
-            'action' => route('properties.update', $property),
-            'method' => 'PATCH',
-            'submitLabel' => __('Save changes'),
-            'modal' => 'property-edit',
-            'prefix' => 'property-edit',
-        ])
-    </x-form-modal>
-
-    <x-confirm-dialog
-        name="property-delete"
-        :title="__('Delete :property?', ['property' => $property->name])"
-        :description="__('This removes the property and all of its units. This cannot be undone from the interface.')"
-        :action="route('properties.destroy', $property)"
-        confirm-label="{{ __('Delete property') }}"
-    />
-
     @foreach ($property->units as $unit)
         <x-form-modal
             :name="'unit-edit-'.$unit->id"
@@ -208,7 +166,7 @@
             :title="__('Delete :unit?', ['unit' => $unit->name])"
             :description="__('The unit will be removed from this property.')"
             :action="route('properties.units.destroy', [$property, $unit])"
-            confirm-label="{{ __('Delete unit') }}"
+            :confirm-label="__('Delete unit')"
         />
     @endforeach
 </x-app-layout>

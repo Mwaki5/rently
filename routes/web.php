@@ -1,8 +1,17 @@
 <?php
 
+use App\Http\Controllers\Admin\AccountController as AdminAccountController;
+use App\Http\Controllers\Admin\AccountStatusController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\ImpersonationController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\LeaseController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PropertyController;
+use App\Http\Controllers\TenantController;
 use App\Http\Controllers\UnitController;
 use Illuminate\Support\Facades\Route;
 
@@ -10,7 +19,7 @@ Route::get('/', function () {
     return view('welcome');
 })->name('home');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'role:owner', 'account.active'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::resource('properties', PropertyController::class);
@@ -20,9 +29,46 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('properties.units', UnitController::class)
         ->scoped()
         ->except(['index', 'show']);
+
+    Route::resource('tenants', TenantController::class)->except('show');
+    Route::patch('tenants/{tenant}/end', [TenantController::class, 'end'])->name('tenants.end');
+
+    Route::get('leases', [LeaseController::class, 'index'])->name('leases.index');
+    Route::get('leases/{lease}', [LeaseController::class, 'show'])->name('leases.show');
+    Route::patch('leases/{lease}', [LeaseController::class, 'update'])->name('leases.update');
+    Route::patch('leases/{lease}/end', [LeaseController::class, 'end'])->name('leases.end');
+    Route::post('leases/{lease}/rent-invoices', [LeaseController::class, 'storeRentInvoice'])->name('leases.rent-invoices.store');
+    Route::patch('leases/{lease}/refund', [LeaseController::class, 'refund'])->name('leases.refund');
+
+    Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+    Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->name('invoices.pdf');
+    Route::patch('invoices/{invoice}/void', [InvoiceController::class, 'void'])->name('invoices.void');
+    Route::post('invoices/{invoice}/payments', [InvoiceController::class, 'storePayment'])->name('invoices.payments.store');
+
+    Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
+    Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
+    Route::patch('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'verified', 'role:super_admin', 'not-impersonating'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/', AdminDashboardController::class)->name('dashboard');
+
+        Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
+        Route::get('accounts/{account}', [AdminAccountController::class, 'show'])->name('accounts.show');
+        Route::patch('accounts/{account}/approve', [AccountStatusController::class, 'approve'])->name('accounts.approve');
+        Route::patch('accounts/{account}/suspend', [AccountStatusController::class, 'suspend'])->name('accounts.suspend');
+        Route::patch('accounts/{account}/reactivate', [AccountStatusController::class, 'reactivate'])->name('accounts.reactivate');
+
+        Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::post('users/{user}/impersonate', [ImpersonationController::class, 'store'])->name('users.impersonate');
+    });
+
+Route::middleware('auth')->delete('impersonation', [ImpersonationController::class, 'destroy'])->name('impersonation.destroy');
+
+Route::middleware(['auth', 'account.active'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

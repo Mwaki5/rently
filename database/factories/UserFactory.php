@@ -47,4 +47,26 @@ class UserFactory extends Factory
             'email_verified_at' => null,
         ]);
     }
+
+    public function owner(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Owner,
+        ]);
+    }
+
+    public function tenant(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Tenant,
+        ]);
+    }
+
+    public function superAdmin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'account_id' => null,
+            'role' => UserRole::SuperAdmin,
+        ]);
+    }
 }

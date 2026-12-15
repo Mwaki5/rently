@@ -3,22 +3,22 @@
 namespace App\Models;
 
 use App\Enums\UnitStatus;
+use App\Enums\UnitType;
 use App\Models\Concerns\BelongsToAccount;
 use Database\Factories\UnitFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'account_id',
     'property_id',
     'name',
-    'floor',
-    'bedrooms',
-    'bathrooms',
-    'size_sqm',
+    'unit_type',
     'monthly_rent',
     'status',
     'description',
@@ -37,6 +37,21 @@ class Unit extends Model
         return $this->belongsTo(Property::class);
     }
 
+    public function tenants(): HasMany
+    {
+        return $this->hasMany(Tenant::class);
+    }
+
+    public function activeTenant(): HasOne
+    {
+        return $this->hasOne(Tenant::class)->active();
+    }
+
+    public function leases(): HasMany
+    {
+        return $this->hasMany(Lease::class);
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -45,9 +60,7 @@ class Unit extends Model
     protected function casts(): array
     {
         return [
-            'bedrooms' => 'integer',
-            'bathrooms' => 'decimal:1',
-            'size_sqm' => 'decimal:2',
+            'unit_type' => UnitType::class,
             'monthly_rent' => 'decimal:2',
             'status' => UnitStatus::class,
         ];

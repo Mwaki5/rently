@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\UnitStatus;
+use App\Enums\UnitType;
 use App\Models\Property;
 use App\Models\Unit;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -26,7 +27,7 @@ class UpdateUnitRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge(
-            collect($this->only(['name', 'floor', 'description']))
+            collect($this->only(['name', 'description']))
                 ->map(fn (mixed $value): mixed => is_string($value) ? trim($value) : $value)
                 ->all()
         );
@@ -53,12 +54,10 @@ class UpdateUnitRequest extends FormRequest
                         ->where('property_id', $property instanceof Property ? $property->id : null)
                         ->whereNull('deleted_at')),
             ],
-            'floor' => ['nullable', 'string', 'max:50'],
-            'bedrooms' => ['nullable', 'integer', 'min:0', 'max:50'],
-            'bathrooms' => ['nullable', 'numeric', 'min:0', 'max:50'],
-            'size_sqm' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+
             'monthly_rent' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
             'status' => ['required', Rule::enum(UnitStatus::class)],
+            'unit_type' => ['required', Rule::enum(UnitType::class)],
             'description' => ['nullable', 'string', 'max:5000'],
         ];
     }

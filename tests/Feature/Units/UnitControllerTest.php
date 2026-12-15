@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UnitStatus;
+use App\Enums\UnitType;
 use App\Models\Account;
 use App\Models\Property;
 use App\Models\Unit;
@@ -47,12 +48,8 @@ test('an owner can add a unit to their property', function () {
 
     $response = $this->actingAs($user)->post(route('properties.units.store', $property), [
         'name' => '  A1  ',
-        'floor' => 'Ground',
-        'bedrooms' => 2,
-        'bathrooms' => 1.5,
-        'size_sqm' => 68.5,
+        'unit_type' => UnitType::TwoBDR->value,
         'monthly_rent' => 45000,
-        'status' => UnitStatus::Vacant->value,
         'description' => 'Corner unit.',
     ]);
 
@@ -63,6 +60,7 @@ test('an owner can add a unit to their property', function () {
     expect($unit->account_id)->toBe($account->id)
         ->and($unit->property_id)->toBe($property->id)
         ->and($unit->name)->toBe('A1')
+        ->and($unit->unit_type)->toBe(UnitType::TwoBDR)
         ->and($unit->status)->toBe(UnitStatus::Vacant)
         ->and($unit->monthly_rent)->toBe('45000.00');
 });
@@ -76,8 +74,8 @@ test('unit names must be unique within a property', function () {
         ->from(route('properties.units.create', $property))
         ->post(route('properties.units.store', $property), [
             'name' => 'A1',
+            'unit_type' => UnitType::Single->value,
             'monthly_rent' => 30000,
-            'status' => UnitStatus::Vacant->value,
         ])
         ->assertRedirect(route('properties.units.create', $property))
         ->assertSessionHasErrors('name');
@@ -94,15 +92,15 @@ test('the same unit name can be used in a different property', function () {
     $this->actingAs($user)
         ->post(route('properties.units.store', $secondProperty), [
             'name' => 'A1',
+            'unit_type' => UnitType::Single->value,
             'monthly_rent' => 30000,
-            'status' => UnitStatus::Vacant->value,
         ])
         ->assertSessionHasNoErrors();
 
     expect(Unit::where('property_id', $secondProperty->id)->count())->toBe(1);
 });
 
-test('adding a unit requires a name, rent and valid status', function () {
+test('adding a unit requires a name, rent and unit type', function () {
     [$user, $account, $property] = unitTestContext();
 
     $this->actingAs($user)
@@ -110,9 +108,9 @@ test('adding a unit requires a name, rent and valid status', function () {
         ->post(route('properties.units.store', $property), [
             'name' => '',
             'monthly_rent' => '',
-            'status' => 'unknown',
+            'unit_type' => 'unknown',
         ])
-        ->assertSessionHasErrors(['name', 'monthly_rent', 'status']);
+        ->assertSessionHasErrors(['name', 'monthly_rent', 'unit_type']);
 
     expect(Unit::count())->toBe(0);
 });
@@ -128,6 +126,7 @@ test('an owner can update a unit', function () {
     $this->actingAs($user)
         ->patch(route('properties.units.update', [$property, $unit]), [
             'name' => 'A1',
+            'unit_type' => UnitType::OneBDR->value,
             'monthly_rent' => 52000,
             'status' => UnitStatus::Occupied->value,
         ])
@@ -157,8 +156,8 @@ test('a property from another account is not found when managing units', functio
     $this->actingAs($user)
         ->post(route('properties.units.store', $otherProperty), [
             'name' => 'A1',
+            'unit_type' => UnitType::Single->value,
             'monthly_rent' => 30000,
-            'status' => UnitStatus::Vacant->value,
         ])
         ->assertNotFound();
 

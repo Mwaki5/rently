@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\UnitStatus;
+use App\Enums\UnitType;
 use App\Models\Property;
 use App\Models\Unit;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -22,10 +23,7 @@ class UnitFactory extends Factory
         return [
             'property_id' => Property::factory(),
             'name' => 'Unit '.fake()->unique()->bothify('##?'),
-            'floor' => fake()->optional()->randomElement(['Ground', '1st', '2nd', '3rd']),
-            'bedrooms' => fake()->numberBetween(0, 4),
-            'bathrooms' => fake()->randomElement([1, 1.5, 2, 2.5, 3]),
-            'size_sqm' => fake()->randomFloat(2, 20, 250),
+            'unit_type' => fake()->randomElement([UnitType::Single, UnitType::Shop, UnitType::BedSitter, UnitType::OneBDR, UnitType::TwoBDR, UnitType::ThreeBDR, UnitType::FourBDR, UnitType::Other]),
             'monthly_rent' => fake()->randomFloat(2, 5000, 150000),
             'status' => UnitStatus::Vacant,
             'description' => fake()->optional()->sentence(),

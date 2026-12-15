@@ -8,17 +8,15 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'account_id',
     'name',
-    'address_line_1',
-    'address_line_2',
+    'address_line',
     'city',
     'region',
-    'postal_code',
-    'country',
     'description',
 ])]
 class Property extends Model
@@ -33,5 +31,10 @@ class Property extends Model
     public function units(): HasMany
     {
         return $this->hasMany(Unit::class);
+    }
+
+    public function tenants(): HasManyThrough
+    {
+        return $this->hasManyThrough(Tenant::class, Unit::class);
     }
 }

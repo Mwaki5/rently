@@ -23,9 +23,9 @@
     </div>
 
     <div>
-        <x-input-label :for="$prefix.'-address-line-2'" :value="__('Address line 2')" />
-        <x-text-input :id="$prefix.'-address-line-2'" name="address_line_2" type="text" class="mt-1 block w-full" :value="$field('address_line_2', $property->address_line_2 ?? '')" autocomplete="address-line2" />
-        <x-input-error class="mt-2" :messages="$fieldErrors('address_line_2')" />
+        <x-input-label :for="$prefix.'-address-line-2'" :value="__('Address line')" />
+        <x-text-input :id="$prefix.'-address-line-2'" name="address_line" type="text" class="mt-1 block w-full" :value="$field('address_line_2', $property->address_line_2 ?? '')" autocomplete="address-line2" />
+        <x-input-error class="mt-2" :messages="$fieldErrors('address_line')" />
     </div>
 
     <div class="grid gap-6 sm:grid-cols-2">

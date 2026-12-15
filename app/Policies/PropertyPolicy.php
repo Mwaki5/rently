@@ -12,7 +12,7 @@ class PropertyPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->account_id !== null;
+        return $user->isOwner() && $user->account_id !== null;
     }
 
     /**
@@ -28,7 +28,7 @@ class PropertyPolicy
      */
     public function create(User $user): bool
     {
-        return $user->account_id !== null;
+        return $user->isOwner() && $user->account_id !== null;
     }
 
     /**

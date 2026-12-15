@@ -15,12 +15,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('account_id')->constrained()->cascadeOnDelete();
             $table->string('name');
-            $table->string('address_line_1');
-            $table->string('address_line_2')->nullable();
+            $table->string('address_line')->nullable();
             $table->string('city')->nullable();
             $table->string('region')->nullable();
-            $table->string('postal_code', 20)->nullable();
-            $table->string('country', 100)->nullable();
             $table->text('description')->nullable();
             $table->timestamps();
             $table->softDeletes();

@@ -5,6 +5,7 @@
         'sky' => 'bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-300',
         'violet' => 'bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-300',
         'green' => 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300',
+        'amber' => 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300',
         'red' => 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300',
         'rose' => 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300',
         default => 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300',

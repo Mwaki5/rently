@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\InvoiceStatus;
+use App\Enums\InvoiceType;
 use App\Enums\UnitStatus;
 use App\Support\Tenancy;
 use Illuminate\Http\Request;
@@ -17,6 +19,7 @@ class DashboardController extends Controller
         $account = $tenancy->requireAccount();
 
         $propertiesCount = $account->properties()->count();
+        $activeTenantsCount = $account->tenants()->active()->count();
 
         $unitStatusCounts = $account->units()
             ->selectRaw('status, count(*) as total')
@@ -32,19 +35,41 @@ class DashboardController extends Controller
             ->where('status', UnitStatus::Occupied)
             ->sum('monthly_rent');
 
-        $collected = 0.0;
-        $expenses = 0.0;
+        $collected = (float) $account->payments()
+            ->settled()
+            ->whereBetween('paid_on', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])
+            ->sum('amount');
+
+        $outstanding = (float) $account->invoices()
+            ->whereIn('status', [InvoiceStatus::Issued->value, InvoiceStatus::Partial->value])
+            ->selectRaw('coalesce(sum(total_amount - amount_paid), 0) as balance')
+            ->value('balance');
+
+        $depositPaid = (float) $account->invoices()
+            ->where('type', InvoiceType::Deposit->value)
+            ->where('status', '!=', InvoiceStatus::Void->value)
+            ->sum('amount_paid');
+
+        $refunded = (float) $account->leases()
+            ->whereNotNull('deposit_refunded_on')
+            ->sum('deposit_refund_amount');
+
+        $depositsHeld = max(0.0, round($depositPaid - $refunded, 2));
 
         $stats = [
             'properties' => $propertiesCount,
+            'active_tenants' => $activeTenantsCount,
             'units' => $unitsCount,
             'vacant' => $vacantCount,
             'occupied' => $occupiedCount,
             'occupancy_rate' => $occupancyRate,
             'expected_monthly_rent' => $expectedMonthlyRent,
-            'collected' => $collected,
-            'expenses' => $expenses,
-            'net_income' => $collected - $expenses,
+            'collected' => round($collected, 2),
+            'collected_progress' => $expectedMonthlyRent > 0
+                ? (int) min(100, round(($collected / $expectedMonthlyRent) * 100))
+                : 0,
+            'outstanding' => round($outstanding, 2),
+            'deposits_held' => $depositsHeld,
             'month' => now()->format('F Y'),
         ];
 

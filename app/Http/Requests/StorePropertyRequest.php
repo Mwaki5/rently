@@ -21,12 +21,9 @@ class StorePropertyRequest extends FormRequest
         $this->merge(
             collect($this->only([
                 'name',
-                'address_line_1',
-                'address_line_2',
+                'address_line',
                 'city',
                 'region',
-                'postal_code',
-                'country',
                 'description',
             ]))->map(fn (mixed $value): mixed => is_string($value) ? trim($value) : $value)->all()
         );
@@ -41,12 +38,9 @@ class StorePropertyRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'address_line_1' => ['nullable', 'string', 'max:255'],
-            'address_line_2' => ['nullable', 'string', 'max:255'],
+            'address_line' => ['nullable', 'string', 'max:255'],
             'city' => ['nullable', 'string', 'max:255'],
             'region' => ['nullable', 'string', 'max:255'],
-            'postal_code' => ['nullable', 'string', 'max:20'],
-            'country' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:5000'],
         ];
     }
