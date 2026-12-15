@@ -2,3 +2,5 @@ vendor
 node_modules
 .env
 .git
+public/build
+public/hot
