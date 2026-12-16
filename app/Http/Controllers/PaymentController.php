@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Enums\PaymentChannel;
 use App\Enums\PaymentStatus;
+use App\Http\Requests\StoreTenantPaymentRequest;
 use App\Http\Requests\VoidPaymentRequest;
+use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\Tenant;
 use App\Support\InvoiceLedger;
 use App\Support\PdfRenderer;
 use App\Support\Tenancy;
@@ -46,9 +49,28 @@ class PaymentController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        $tenantBalances = Invoice::query()
+            ->open()
+            ->selectRaw('tenant_id, sum(total_amount - amount_paid) as outstanding')
+            ->groupBy('tenant_id')
+            ->havingRaw('sum(total_amount - amount_paid) > 0')
+            ->pluck('outstanding', 'tenant_id');
+
+        $tenants = Tenant::query()
+            ->whereIn('id', $tenantBalances->keys())
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Tenant $tenant): array => [
+                'id' => $tenant->id,
+                'name' => $tenant->name,
+                'outstanding' => round((float) $tenantBalances[$tenant->id], 2),
+            ])
+            ->values();
+
         return view('payments.index', [
             'account' => $account,
             'payments' => $payments,
+            'tenants' => $tenants,
             'status' => $status,
             'channel' => $channel,
             'totals' => [
@@ -56,6 +78,26 @@ class PaymentController extends Controller
                 'pending' => (float) $account->payments()->pending()->sum('amount'),
             ],
         ]);
+    }
+
+    /**
+     * Record a payment for a tenant and apply it to their open invoices.
+     */
+    public function store(StoreTenantPaymentRequest $request, InvoiceLedger $ledger): RedirectResponse
+    {
+        $tenant = Tenant::query()->findOrFail($request->validated('tenant_id'));
+
+        $allocations = $ledger->recordForTenant($tenant, $request->paymentAttributes());
+
+        $invoiceNumbers = collect($allocations)
+            ->map(fn (array $allocation): string => $allocation['invoice']->number)
+            ->implode(', ');
+
+        return redirect()
+            ->route('payments.index')
+            ->with('success', $invoiceNumbers === ''
+                ? 'Payment recorded.'
+                : 'Payment recorded and applied to '.$invoiceNumbers.'.');
     }
 
     /**

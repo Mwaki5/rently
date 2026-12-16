@@ -3,8 +3,21 @@
         <div class="mx-auto max-w-7xl space-y-6">
             <x-page-header
                 :title="__('Payments')"
-                :subtitle="__('Receipts recorded for :account. Bank and M-Pesa collections will appear here as they are confirmed.', ['account' => $account->name])"
+                :subtitle="__('Select a tenant, record what they paid, and the ledger clears their oldest invoices first.')"
             >
+                @if ($tenants->isNotEmpty())
+                    <button
+                        type="button"
+                        x-on:click="$dispatch('open-modal', 'payment-create')"
+                        class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+                    >
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        {{ __('Record payment') }}
+                    </button>
+                @endif
+
                 <a href="{{ route('leases.index') }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
                     {{ __('View leases') }}
                 </a>
@@ -74,7 +87,7 @@
                     :title="__('No payments found')"
                     :description="$status || $channel
                         ? __('Try a different status or channel filter.')
-                        : __('Record a payment from an invoice to see the receipt here.')"
+                        : __('Record a tenant payment and its receipt will appear here.')"
                 >
                     <x-slot name="icon">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
@@ -82,10 +95,10 @@
                         </svg>
                     </x-slot>
 
-                    @if (! $status && ! $channel)
-                        <a href="{{ route('leases.index') }}" class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">
-                            {{ __('Go to leases') }}
-                        </a>
+                    @if (! $status && ! $channel && $tenants->isNotEmpty())
+                        <button type="button" x-on:click="$dispatch('open-modal', 'payment-create')" class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">
+                            {{ __('Record payment') }}
+                        </button>
                     @endif
                 </x-empty-state>
             @else
@@ -188,4 +201,144 @@
             @endif
         </div>
     </div>
+
+    @if ($tenants->isNotEmpty())
+        <x-form-modal
+            name="payment-create"
+            :title="__('Record a payment')"
+            :subtitle="__('Choose the tenant and the amount paid. The oldest open invoices are cleared first.')"
+            :show="old('_modal') === 'payment-create'"
+        >
+            <form
+                method="POST"
+                action="{{ route('payments.store') }}"
+                class="space-y-6"
+                x-data="{
+                    balances: {{ \Illuminate\Support\Js::from($tenants->pluck('outstanding', 'id')) }},
+                    tenant: {{ \Illuminate\Support\Js::from((string) old('tenant_id')) }},
+                    amount: {{ \Illuminate\Support\Js::from((string) old('amount')) }},
+                    currency: {{ \Illuminate\Support\Js::from($account->currency) }},
+                    get outstanding() {
+                        return Number(this.balances[this.tenant] ?? 0);
+                    },
+                    get remaining() {
+                        return Math.max(this.outstanding - Number(this.amount || 0), 0);
+                    },
+                    money(value) {
+                        return new Intl.NumberFormat('en-KE', {
+                            style: 'currency',
+                            currency: this.currency,
+                            maximumFractionDigits: 0,
+                        }).format(Number(value || 0));
+                    },
+                    syncAmount() {
+                        this.amount = this.outstanding > 0 ? this.outstanding.toFixed(2) : '';
+                    },
+                }"
+            >
+                @csrf
+
+                <input type="hidden" name="_modal" value="payment-create">
+
+                <div>
+                    <x-input-label for="tenant-payment-tenant" :value="__('Tenant')" required />
+                    <x-select-input
+                        id="tenant-payment-tenant"
+                        name="tenant_id"
+                        class="mt-1 block w-full"
+                        x-model="tenant"
+                        x-on:change="syncAmount()"
+                        required
+                    >
+                        <option value="">{{ __('Select a tenant with an open balance') }}</option>
+                        @foreach ($tenants as $option)
+                            <option value="{{ $option['id'] }}" @selected((string) old('tenant_id') === (string) $option['id'])>
+                                {{ $option['name'] }} — {{ \Illuminate\Support\Number::currency($option['outstanding'], $account->currency, 'en_KE', 0) }} {{ __('outstanding') }}
+                            </option>
+                        @endforeach
+                    </x-select-input>
+                    <x-input-error class="mt-2" :messages="$errors->get('tenant_id')" />
+                </div>
+
+                <div class="grid gap-6 sm:grid-cols-2">
+                    <div>
+                        <x-input-label for="tenant-payment-amount" :value="__('Amount (:currency)', ['currency' => $account->currency])" required />
+                        <x-text-input
+                            id="tenant-payment-amount"
+                            name="amount"
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            class="mt-1 block w-full"
+                            x-model="amount"
+                            x-bind:max="outstanding > 0 ? outstanding : null"
+                            :value="old('amount')"
+                            required
+                        />
+                        <x-input-error class="mt-2" :messages="$errors->get('amount')" />
+                    </div>
+
+                    <div>
+                        <x-input-label for="tenant-payment-date" :value="__('Paid on')" required />
+                        <x-text-input id="tenant-payment-date" name="paid_on" type="date" class="mt-1 block w-full" :value="old('paid_on', now()->format('Y-m-d'))" max="{{ now()->format('Y-m-d') }}" required />
+                        <x-input-error class="mt-2" :messages="$errors->get('paid_on')" />
+                    </div>
+
+                    <div>
+                        <x-input-label for="tenant-payment-method" :value="__('Method')" required />
+                        <x-select-input id="tenant-payment-method" name="method" class="mt-1 block w-full">
+                            @foreach (\App\Enums\PaymentMethod::cases() as $method)
+                                <option value="{{ $method->value }}" @selected(old('method') === $method->value)>{{ $method->label() }}</option>
+                            @endforeach
+                        </x-select-input>
+                        <x-input-error class="mt-2" :messages="$errors->get('method')" />
+                    </div>
+
+                    <div>
+                        <x-input-label for="tenant-payment-reference" :value="__('Reference')" />
+                        <x-text-input id="tenant-payment-reference" name="reference" type="text" class="mt-1 block w-full" :value="old('reference')" placeholder="{{ __('Transaction code') }}" />
+                        <x-input-error class="mt-2" :messages="$errors->get('reference')" />
+                    </div>
+                </div>
+
+                <div>
+                    <x-input-label for="tenant-payment-notes" :value="__('Notes')" />
+                    <x-textarea-input id="tenant-payment-notes" name="notes" class="mt-1 block w-full" rows="2">{{ old('notes') }}</x-textarea-input>
+                    <x-input-error class="mt-2" :messages="$errors->get('notes')" />
+                </div>
+
+                <div
+                    x-show="tenant"
+                    x-cloak
+                    class="space-y-2 rounded-lg bg-slate-50 px-4 py-3 text-sm dark:bg-gray-800/60"
+                >
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="text-slate-600 dark:text-gray-400">{{ __('Outstanding') }}</span>
+                        <span class="font-semibold tabular-nums" x-text="money(outstanding)"></span>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="text-slate-600 dark:text-gray-400">{{ __('After this payment') }}</span>
+                        <span
+                            class="font-semibold tabular-nums"
+                            x-bind:class="remaining <= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-900 dark:text-gray-100'"
+                            x-text="money(remaining)"
+                        ></span>
+                    </div>
+
+                    <p x-show="Number(amount || 0) > outstanding" class="text-xs text-rose-600 dark:text-rose-400">
+                        {{ __('That is more than the outstanding balance.') }}
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-6 dark:border-gray-800">
+                    <x-primary-button>{{ __('Record payment') }}</x-primary-button>
+
+                    <button type="button" x-on:click="$dispatch('close-modal', 'payment-create')" class="text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-gray-400 dark:hover:text-gray-200">
+                        {{ __('Cancel') }}
+                    </button>
+                </div>
+            </form>
+        </x-form-modal>
+    @endif
 </x-app-layout>

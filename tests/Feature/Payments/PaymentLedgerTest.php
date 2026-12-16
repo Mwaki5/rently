@@ -229,6 +229,107 @@ test('pending collections reserve part of the balance from manual payments', fun
         ->and($invoice->balance())->toBe(10000.0);
 });
 
+test('a tenant payment clears the oldest open invoices first', function () {
+    [$user, $account, $lease, $invoice] = paymentLedgerContext();
+
+    $invoice->update([
+        'issued_on' => '2026-01-01',
+        'due_on' => '2026-01-15',
+        'period_start' => '2026-01-01',
+        'period_end' => '2026-01-31',
+    ]);
+
+    $second = Invoice::factory()->forLease($lease)->create([
+        'account_id' => $account->id,
+        'total_amount' => 30000,
+        'issued_on' => '2026-02-01',
+        'due_on' => '2026-02-15',
+        'period_start' => '2026-02-01',
+        'period_end' => '2026-02-28',
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('payments.store'), [
+            'tenant_id' => $lease->tenant_id,
+            'amount' => 45000,
+            'paid_on' => '2026-02-15',
+            'method' => PaymentMethod::Mpesa->value,
+            'reference' => 'MPESA-TENANT',
+        ])
+        ->assertRedirect(route('payments.index'))
+        ->assertSessionHas('success', 'Payment recorded and applied to '.$invoice->number.', '.$second->number.'.');
+
+    $payments = Payment::query()->orderBy('id')->get();
+
+    expect($payments)->toHaveCount(2)
+        ->and((float) $payments[0]->amount)->toBe(30000.0)
+        ->and($payments[0]->invoice_id)->toBe($invoice->id)
+        ->and((float) $payments[1]->amount)->toBe(15000.0)
+        ->and($payments[1]->invoice_id)->toBe($second->id)
+        ->and($payments[0]->status)->toBe(PaymentStatus::Settled)
+        ->and($payments[0]->channel)->toBe(PaymentChannel::Manual)
+        ->and($invoice->refresh()->status)->toBe(InvoiceStatus::Paid)
+        ->and($invoice->amount_paid)->toBe('30000.00')
+        ->and($second->refresh()->status)->toBe(InvoiceStatus::Partial)
+        ->and($second->amount_paid)->toBe('15000.00');
+});
+
+test('a tenant payment cannot exceed the open balance or target an empty account', function () {
+    [$user, $account, $lease, $invoice] = paymentLedgerContext();
+
+    $this->actingAs($user)
+        ->post(route('payments.store'), [
+            'tenant_id' => $lease->tenant_id,
+            'amount' => 30000.01,
+            'paid_on' => today()->toDateString(),
+            'method' => PaymentMethod::Cash->value,
+        ])
+        ->assertSessionHasErrors('amount');
+
+    expect(Payment::query()->count())->toBe(0);
+
+    $invoice->update(['status' => InvoiceStatus::Paid, 'amount_paid' => 30000]);
+
+    $this->actingAs($user)
+        ->post(route('payments.store'), [
+            'tenant_id' => $lease->tenant_id,
+            'amount' => 1000,
+            'paid_on' => today()->toDateString(),
+            'method' => PaymentMethod::Cash->value,
+        ])
+        ->assertSessionHasErrors('amount');
+
+    expect(Payment::query()->count())->toBe(0);
+});
+
+test('a tenant from another account cannot be paid through the ledger', function () {
+    [$user, $account, $lease, $invoice] = paymentLedgerContext();
+
+    $otherTenant = Tenant::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('payments.store'), [
+            'tenant_id' => $otherTenant->id,
+            'amount' => 1000,
+            'paid_on' => today()->toDateString(),
+            'method' => PaymentMethod::Cash->value,
+        ])
+        ->assertSessionHasErrors('tenant_id');
+
+    expect(Payment::query()->count())->toBe(0);
+});
+
+test('the payments page shows the tenant picker with open balances', function () {
+    [$user, $account, $lease, $invoice] = paymentLedgerContext();
+
+    $this->actingAs($user)
+        ->get(route('payments.index'))
+        ->assertOk()
+        ->assertSee('Record payment')
+        ->assertSee($lease->tenant->name)
+        ->assertSee('outstanding');
+});
+
 test('the payments ledger filters by status and channel', function () {
     [$user, $account, $lease, $invoice] = paymentLedgerContext();
 

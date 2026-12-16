@@ -502,6 +502,11 @@ property detail, units index and tenants index.
   - Pending collections reserve their amount: a second manual or provider entry
     cannot claim the same balance. Failed and pending rows are never counted as
     paid.
+- **Paying by tenant:** `recordForTenant` takes a tenant and one amount, then
+  applies it to the tenant's open invoices oldest due first, splitting into one
+  receipt per invoice. It rejects amounts above the open balance (or a tenant
+  with nothing to pay) before writing anything, so the owner never has to pick an
+  invoice first.
 - `InvoiceStatus`: `issued` (unpaid) → `partial` → `paid`. `void` is terminal.
   Overdue is derived (`due_on` in the past with a balance), never stored.
 - `PaymentStatus`: `pending` → `settled` or `failed`. Only settled, non-void
@@ -563,6 +568,7 @@ property detail, units index and tenants index.
 /invoices/{invoice}/void                    PATCH invoices.void
 /invoices/{invoice}/payments                POST invoices.payments.store
 /payments                                   payments.index
+/payments                                   POST payments.store
 /payments/{payment}/receipt                 payments.receipt
 /payments/{payment}/void                    PATCH payments.void
 ```
@@ -635,7 +641,9 @@ property detail, units index and tenants index.
   - `invoices/show` shows the line items, summary, payments (method, channel,
     status) with receipt links and the "Record payment" / "Void" modals.
   - `payments/index` is the account-wide receipt ledger: settled vs pending totals,
-    status tabs, a channel filter and receipt/invoice links.
+    status tabs, a channel filter and receipt/invoice links. "Record payment" opens
+    a tenant picker (only tenants with an open balance) that auto-fills the amount,
+    previews the balance after payment, and shows what each new receipt cleared.
   - Tenants index links to the active lease and its end-tenancy modal captures the
     same settlement fields.
 - Refund previews use Alpine (`held − damages`, floored at zero) and `x-cloak` so
@@ -687,7 +695,10 @@ Coverage highlights:
   settle immediately on the `manual` channel, pending M-Pesa/bank collections only
   affect the invoice when settled, failing a collection leaves it untouched, pending
   collections reserve the balance, single settle, no receipt before settlement,
-  status/channel filters, cross-account isolation and tenant-role denial.
+  status/channel filters, cross-account isolation and tenant-role denial. Tenant
+  payments are applied oldest due first across invoices (with the balance-after
+  preview on the page), and overpaying, paying a tenant with no open balance, or
+  selecting another account's tenant is rejected.
 - Admin area access control, platform totals, account list/detail,
   approve/suspend/reactivate, user list and impersonation/return (including
   audit rows and blocked nested/repeat impersonation).

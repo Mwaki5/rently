@@ -8,6 +8,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Account;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\Tenant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -43,6 +44,78 @@ class InvoiceLedger
                 'status' => PaymentStatus::Settled,
                 'confirmed_at' => now(),
             ]);
+        });
+    }
+
+    /**
+     * Apply one payment across a tenant's open invoices, oldest due first.
+     *
+     * The owner picks a tenant and an amount; the ledger decides which
+     * invoices are cleared, so no invoice has to be selected upfront.
+     *
+     * @param  array{amount: mixed, paid_on: mixed, method: mixed, reference?: ?string, notes?: ?string}  $attributes
+     * @return array<int, array{invoice: Invoice, payment: Payment}>
+     */
+    public function recordForTenant(Tenant $tenant, array $attributes): array
+    {
+        return DB::transaction(function () use ($tenant, $attributes): array {
+            $amount = round((float) $attributes['amount'], 2);
+
+            if ($amount <= 0) {
+                throw ValidationException::withMessages([
+                    'amount' => 'Enter a payment amount greater than zero.',
+                ]);
+            }
+
+            $invoices = Invoice::query()
+                ->where('tenant_id', $tenant->id)
+                ->open()
+                ->orderBy('due_on')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->filter(fn (Invoice $invoice): bool => $this->availableBalance($invoice) > 0)
+                ->values();
+
+            $available = round($invoices->sum(fn (Invoice $invoice): float => $this->availableBalance($invoice)), 2);
+
+            if ($available <= 0) {
+                throw ValidationException::withMessages([
+                    'amount' => 'This tenant has no outstanding invoices to pay.',
+                ]);
+            }
+
+            if ($amount > $available) {
+                throw ValidationException::withMessages([
+                    'amount' => 'The payment cannot exceed the tenant’s outstanding balance.',
+                ]);
+            }
+
+            $remaining = $amount;
+            $allocations = [];
+
+            foreach ($invoices as $invoice) {
+                if ($remaining <= 0) {
+                    break;
+                }
+
+                $applied = round(min($remaining, $this->availableBalance($invoice)), 2);
+
+                if ($applied <= 0) {
+                    continue;
+                }
+
+                $payment = $this->createPayment($invoice, $applied, $attributes, [
+                    'channel' => PaymentChannel::Manual,
+                    'status' => PaymentStatus::Settled,
+                    'confirmed_at' => now(),
+                ]);
+
+                $allocations[] = ['invoice' => $invoice, 'payment' => $payment];
+                $remaining = round($remaining - $applied, 2);
+            }
+
+            return $allocations;
         });
     }
 

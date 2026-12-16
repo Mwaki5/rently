@@ -46,6 +46,7 @@ Route::middleware(['auth', 'verified', 'role:owner', 'account.active'])->group(f
     Route::post('invoices/{invoice}/payments', [InvoiceController::class, 'storePayment'])->name('invoices.payments.store');
 
     Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
+    Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
     Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
     Route::patch('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');
 });
