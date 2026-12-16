@@ -654,12 +654,13 @@ property detail, units index and tenants index.
   invoices; the ledger applies confirmed payments to the oldest open invoices.
   `DashboardController` derives progress from account records and the UI plus
   its examples are in `resources/views/dashboard.blade.php`.
-- Full-page same-tab links and standard form submissions activate the shared
-  blocking loading overlay in `layouts/app.blade.php`. Delegated handlers in
-  `resources/js/app.js` ignore modified clicks, downloads and cross-origin or
-  new-tab navigation; they also clear the overlay when the browser restores a
-  page from its back/forward cache. The overlay marks the app shell inert while
-  the new page is resolving to prevent duplicate actions.
+- Full-page same-tab links activate the shared blocking loading overlay in
+  `layouts/app.blade.php`. Delegated handlers in `resources/js/app.js` ignore
+  modified clicks, downloads and cross-origin or new-tab navigation; they also
+  clear the overlay when the browser restores a page from its back/forward cache.
+  The overlay marks the app shell inert while the new page is resolving. Form
+  submissions do not open the overlay; their submit buttons are disabled after
+  a valid submit to prevent duplicate submissions.
 - Theme: Tailwind uses `darkMode: 'class'`. `x-theme-script` runs in the head of
   every layout, reads `localStorage.theme` (falling back to the OS preference) and
   toggles `.dark` on `<html>` before first paint. The app top bar has a

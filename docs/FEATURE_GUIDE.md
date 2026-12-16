@@ -331,7 +331,7 @@ The deposit cannot change while a provider collection is pending, and locks once
 
 - `<x-app-layout>`, `<x-page-header>`, `<x-stat-card>`, `<x-empty-state>`, `<x-form-modal>`.
 - Modals open with `x-on:click="$dispatch('open-modal', 'name')"`. The form uses `<x-form-modal :show="old('_modal') === 'name'">` and a hidden `<input type="hidden" name="_modal" value="name">` so a validation error reopens the same modal with the user's input.
-- Full-page same-tab navigation and standard form submissions show a blocking loading overlay so repeated clicks cannot submit or navigate again while the server responds. The shared overlay is in `layouts/app.blade.php`; delegated event handling and browser history restoration are managed in `resources/js/app.js`.
+- Full-page same-tab link navigation shows a blocking loading overlay while the new page loads. Form submissions do not show that overlay; their submit buttons are disabled after a valid submit to prevent duplicate submissions. The shared overlay is in `layouts/app.blade.php`; delegated handling is in `resources/js/app.js`.
 - Required fields use `<x-input-label ... required />`, which renders the red asterisk.
 - Every colour has a `dark:` twin, and every user-facing string goes through `__()`.
 - Secondary table columns are hidden on small screens. Check 320–375 px before calling a layout done.

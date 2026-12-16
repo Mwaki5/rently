@@ -86,23 +86,9 @@ document.addEventListener('submit', (event) => {
         return;
     }
 
-    const target = form.getAttribute('target');
-
-    if (target && target !== '_self') {
-        return;
-    }
-
-    const destination = new URL(form.action, window.location.href);
-
-    if (destination.origin !== window.location.origin) {
-        return;
-    }
-
-    showPageLoading();
-    queueMicrotask(() => {
-        if (event.defaultPrevented) {
-            hidePageLoading();
-        }
+    form.querySelectorAll('button:not([type]), button[type="submit"], input[type="submit"], input[type="image"]').forEach((button) => {
+        button.disabled = true;
+        button.setAttribute('aria-disabled', 'true');
     });
 }, true);
 
