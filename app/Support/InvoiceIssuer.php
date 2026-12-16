@@ -4,7 +4,6 @@ namespace App\Support;
 
 use App\Enums\InvoiceStatus;
 use App\Enums\InvoiceType;
-use App\Models\Account;
 use App\Models\Invoice;
 use App\Models\Lease;
 use App\Models\Unit;
@@ -14,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class InvoiceIssuer
 {
+    public function __construct(private DocumentNumberGenerator $numberGenerator) {}
+
     /**
      * Issue the security deposit invoice if the lease requires one.
      */
@@ -100,8 +101,7 @@ class InvoiceIssuer
         return DB::transaction(function () use ($lease): ?Invoice {
             $lease = Lease::query()->lockForUpdate()->findOrFail($lease->id);
 
-            /** @var Invoice|null $invoice */
-            $invoice = $lease->depositInvoice()->lockForUpdate()->first();
+            $invoice = $lease->lockCurrentDepositInvoice();
 
             $deposit = round((float) $lease->deposit_amount, 2);
 
@@ -211,7 +211,10 @@ class InvoiceIssuer
         ?Carbon $periodStart,
         ?Carbon $periodEnd,
     ): Invoice {
-        [$serial, $number] = $this->nextInvoiceNumber((int) $lease->account_id);
+        [$serial, $number] = $this->numberGenerator->nextInvoiceNumber(
+            (int) $lease->account_id,
+            $issuedOn->year,
+        );
 
         $invoice = $lease->invoices()->create([
             'account_id' => $lease->account_id,
@@ -236,20 +239,6 @@ class InvoiceIssuer
         ]);
 
         return $invoice;
-    }
-
-    /**
-     * @return array{0: int, 1: string}
-     */
-    private function nextInvoiceNumber(int $accountId): array
-    {
-        Account::query()->lockForUpdate()->findOrFail($accountId);
-
-        $serial = (int) Invoice::query()
-            ->where('account_id', $accountId)
-            ->max('serial') + 1;
-
-        return [$serial, 'INV-'.str_pad((string) $serial, 4, '0', STR_PAD_LEFT)];
     }
 
     private function unitLabel(Lease $lease): string

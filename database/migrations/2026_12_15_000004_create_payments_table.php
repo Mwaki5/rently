@@ -34,7 +34,6 @@ return new class extends Migration
             $table->timestamps();
 
             $table->unique(['account_id', 'number']);
-            $table->unique(['account_id', 'serial']);
             $table->unique(['account_id', 'provider', 'provider_reference']);
             $table->index('invoice_id');
             $table->index(['account_id', 'paid_on']);

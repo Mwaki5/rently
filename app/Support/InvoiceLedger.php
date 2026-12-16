@@ -6,11 +6,11 @@ use App\Enums\InvoiceStatus;
 use App\Enums\InvoiceType;
 use App\Enums\PaymentChannel;
 use App\Enums\PaymentStatus;
-use App\Models\Account;
 use App\Models\Invoice;
 use App\Models\Lease;
 use App\Models\Payment;
 use App\Models\Tenant;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -25,6 +25,8 @@ use Illuminate\Validation\ValidationException;
  */
 class InvoiceLedger
 {
+    public function __construct(private DocumentNumberGenerator $numberGenerator) {}
+
     /**
      * Record a confirmed payment entered by the owner.
      *
@@ -386,7 +388,10 @@ class InvoiceLedger
      */
     private function createPayment(Invoice $invoice, float $amount, array $attributes, array $state): Payment
     {
-        [$serial, $number] = $this->nextPaymentNumber((int) $invoice->account_id);
+        [$serial, $number] = $this->numberGenerator->nextReceiptNumber(
+            (int) $invoice->account_id,
+            Carbon::parse($attributes['paid_on'])->year,
+        );
 
         $payment = $invoice->payments()->create([
             'account_id' => $invoice->account_id,
@@ -416,19 +421,5 @@ class InvoiceLedger
         $merged = array_merge($payment->payload ?? [], $payload);
 
         return $merged === [] ? null : $merged;
-    }
-
-    /**
-     * @return array{0: int, 1: string}
-     */
-    private function nextPaymentNumber(int $accountId): array
-    {
-        Account::query()->lockForUpdate()->findOrFail($accountId);
-
-        $serial = (int) Payment::query()
-            ->where('account_id', $accountId)
-            ->max('serial') + 1;
-
-        return [$serial, 'RCT-'.str_pad((string) $serial, 4, '0', STR_PAD_LEFT)];
     }
 }

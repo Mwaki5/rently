@@ -72,6 +72,19 @@ class Lease extends Model
         });
     }
 
+    /**
+     * Lock the current deposit invoice without the aggregate query used by the relationship.
+     */
+    public function lockCurrentDepositInvoice(): ?Invoice
+    {
+        return $this->invoices()
+            ->where('type', InvoiceType::Deposit->value)
+            ->where('status', '!=', InvoiceStatus::Void->value)
+            ->orderByDesc('id')
+            ->lockForUpdate()
+            ->first();
+    }
+
     public function rentInvoices(): HasMany
     {
         return $this->hasMany(Invoice::class)->where('type', InvoiceType::Rent->value);

@@ -17,7 +17,7 @@ class LeaseManager
     {
         return DB::transaction(function () use ($lease, $attributes): Lease {
             $lease = Lease::query()->lockForUpdate()->findOrFail($lease->id);
-            $invoice = $lease->depositInvoice()->lockForUpdate()->first();
+            $invoice = $lease->lockCurrentDepositInvoice();
 
             $deposit = array_key_exists('deposit_amount', $attributes)
                 ? round((float) $attributes['deposit_amount'], 2)

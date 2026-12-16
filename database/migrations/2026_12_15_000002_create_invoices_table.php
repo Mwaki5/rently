@@ -32,10 +32,20 @@ return new class extends Migration
             $table->timestamps();
 
             $table->unique(['account_id', 'number']);
-            $table->unique(['account_id', 'serial']);
             $table->index(['account_id', 'status', 'due_on']);
             $table->index(['lease_id', 'type']);
             $table->index('tenant_id');
+        });
+
+        Schema::create('document_number_sequences', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('account_id')->constrained()->cascadeOnDelete();
+            $table->string('name', 10);
+            $table->unsignedInteger('count')->default(0);
+            $table->unsignedSmallInteger('year');
+            $table->timestamps();
+
+            $table->unique(['account_id', 'name', 'year']);
         });
     }
 
@@ -45,5 +55,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('invoices');
+        Schema::dropIfExists('document_number_sequences');
     }
 };

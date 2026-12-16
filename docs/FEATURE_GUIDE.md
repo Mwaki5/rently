@@ -221,15 +221,16 @@ lock the chosen unit → check it is vacant and has no active tenant/lease
 | `issueNextRent($lease)` | Owner clicks "Issue next rent" | Latest `period_start` + 1 month; refuses duplicates and ended leases |
 | `syncDepositInvoice($lease)` | Lease terms edited | Refuses changes while a collection is pending or after settled money has been recorded |
 
-Numbering is per account and produced under an account row lock:
+Numbering uses one counter per account, document type, and year. The generator
+locks the account row before incrementing the counter so concurrent writes stay
+unique, without scanning invoice or payment rows:
 
 ```php
-Account::query()->lockForUpdate()->findOrFail($accountId);
-$serial = (int) Invoice::query()->where('account_id', $accountId)->max('serial') + 1;
-// INV-0001, INV-0002 …
+[$serial, $number] = $generator->nextInvoiceNumber($accountId, $year);
+// INV-0001/26, INV-0002/26 …
 ```
 
-Payments use the same trick for `RCT-0001`. Without the lock, two simultaneous writes can choose the same number.
+Receipts use a separate counter with the same format, such as `RCT-0001/26`.
 
 ### 5.7 Invoices
 
@@ -269,7 +270,7 @@ The owner's happy path is: **pick a tenant → enter the amount → see the math
    - rejects overpayment,
    - applies the money **oldest due first**, creating one settled receipt per invoice,
    - recalculates each invoice.
-4. The flash message names the cleared invoices: *"Payment recorded and applied to INV-0002, INV-0003."*
+4. The flash message names the cleared invoices: *"Payment recorded and applied to INV-0002/26, INV-0003/26."*
 
 The ledger is also the seam for future M-Pesa and bank collection:
 
@@ -382,7 +383,7 @@ Steps 1–8 are the same checklist as [`IMPLEMENTATION.md` §10](IMPLEMENTATION.
 | `TenantNotResolvedException` | Query ran outside a request context | Wrap in `Tenancy::runFor($account, ...)` |
 | Lazy-loading violation in tests | `preventLazyLoading()` is on | Add `->with([...])` in the controller |
 | "column reference `status` is ambiguous" | `HasManyThrough` join and an unqualified scope | `$query->qualifyColumn('status')` |
-| Duplicate invoice or receipt numbers | Number generated without a lock | `Account::lockForUpdate()` before `max('serial')` |
+| Duplicate invoice or receipt numbers | Counter incremented without its transaction and account lock | Increment the matching account/type/year row through `DocumentNumberGenerator` |
 | Payment exceeds the balance | You used `balance()` instead of the pending-aware balance | Let `InvoiceLedger` validate and subtract pending reservations in displayed balances |
 | Modal does not reopen on error | Missing `_modal` input or `:show` binding | Follow the `x-form-modal` usage exactly |
 | Another account's data appears | Raw ID with `Model::query()` | Query through `$account->relation()` or use route binding |

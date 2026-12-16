@@ -67,11 +67,11 @@ test('leasing a unit issues a deposit invoice and a first month rent invoice', f
         ->and($lease->unit_id)->toBe($unit->id)
         ->and($invoices)->toHaveCount(2)
         ->and($invoices[0]->type)->toBe(InvoiceType::Deposit)
-        ->and($invoices[0]->number)->toBe('INV-0001')
+        ->and($invoices[0]->number)->toBe('INV-0001/26')
         ->and((float) $invoices[0]->total_amount)->toBe(50000.0)
         ->and($invoices[0]->issued_on->toDateString())->toBe('2026-01-15')
         ->and($invoices[1]->type)->toBe(InvoiceType::Rent)
-        ->and($invoices[1]->number)->toBe('INV-0002')
+        ->and($invoices[1]->number)->toBe('INV-0002/26')
         ->and((float) $invoices[1]->total_amount)->toBe(30000.0)
         ->and($invoices[1]->period_start->toDateString())->toBe('2026-01-01')
         ->and($invoices[1]->period_end->toDateString())->toBe('2026-01-31')
@@ -107,7 +107,7 @@ test('recording payments tracks partial and paid invoice states', function () {
     expect($depositInvoice->status)->toBe(InvoiceStatus::Partial)
         ->and((float) $depositInvoice->amount_paid)->toBe(20000.0)
         ->and($depositInvoice->balance())->toBe(30000.0)
-        ->and($depositInvoice->payments()->sole()->number)->toBe('RCT-0001');
+        ->and($depositInvoice->payments()->sole()->number)->toBe('RCT-0001/26');
 
     $this->actingAs($user)
         ->post(route('invoices.payments.store', $depositInvoice), [
@@ -119,7 +119,7 @@ test('recording payments tracks partial and paid invoice states', function () {
 
     expect($depositInvoice->refresh()->status)->toBe(InvoiceStatus::Paid)
         ->and($depositInvoice->balance())->toBe(0.0)
-        ->and($depositInvoice->payments()->orderByDesc('id')->first()->number)->toBe('RCT-0002');
+        ->and($depositInvoice->payments()->orderByDesc('id')->first()->number)->toBe('RCT-0002/26');
 });
 
 test('a payment cannot exceed the invoice balance', function () {
@@ -212,7 +212,7 @@ test('the next rent invoice covers the month after the last one', function () {
 
     expect($secondInvoice->period_start->toDateString())->toBe('2026-02-01')
         ->and($secondInvoice->due_on->toDateString())->toBe('2026-02-01')
-        ->and($secondInvoice->number)->toBe('INV-0002');
+        ->and($secondInvoice->number)->toBe('INV-0002/26');
 });
 
 test('tenant lists show the rent recorded on the lease', function () {
@@ -538,7 +538,7 @@ test('the lease page lists invoices and the invoice and receipt download as pdf'
         ->get(route('leases.show', $lease))
         ->assertOk()
         ->assertSee($lease->tenant->name)
-        ->assertSee('INV-0002');
+        ->assertSee('INV-0002/26');
 
     $this->actingAs($user)
         ->get(route('leases.index'))
@@ -548,8 +548,8 @@ test('the lease page lists invoices and the invoice and receipt download as pdf'
     $this->actingAs($user)
         ->get(route('invoices.show', $rentInvoice))
         ->assertOk()
-        ->assertSee('INV-0002')
-        ->assertSee('RCT-0001');
+        ->assertSee('INV-0002/26')
+        ->assertSee('RCT-0001/26');
 
     $this->actingAs($user)
         ->get(route('invoices.pdf', $rentInvoice))

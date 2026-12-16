@@ -74,14 +74,14 @@ test('a manually recorded payment is settled immediately and shows the manual ch
     expect($payment->status)->toBe(PaymentStatus::Settled)
         ->and($payment->channel)->toBe(PaymentChannel::Manual)
         ->and($payment->confirmed_at)->not->toBeNull()
-        ->and($payment->number)->toBe('RCT-0001')
+        ->and($payment->number)->toBe('RCT-0001/'.today()->format('y'))
         ->and($invoice->refresh()->status)->toBe(InvoiceStatus::Paid)
         ->and($invoice->balance())->toBe(0.0);
 
     $this->actingAs($user)
         ->get(route('payments.index'))
         ->assertOk()
-        ->assertSee('RCT-0001')
+        ->assertSee('RCT-0001/'.today()->format('y'))
         ->assertSee($lease->tenant->name)
         ->assertSee('Recorded manually');
 });

@@ -73,8 +73,8 @@ proration, taxes and recurring invoicing.
 | **Property** | A building or location owned by an account. |
 | **Unit**  | A leasable room/space inside a property. |
 | **Lease** | The agreement that puts a tenant in a unit. One active lease per unit and per tenant; it stores the rent, the deposit terms, and the move-out settlement. |
-| **Invoice** | A deposit or rent charge raised against a lease. Numbered `INV-0001` per account. |
-| **Payment** | Money received against an invoice. Numbered `RCT-0001` per account; never deleted, only voided. |
+| **Invoice** | A deposit or rent charge raised against a lease. Numbered `INV-0001/26` per account and year. |
+| **Payment** | Money received against an invoice. Numbered `RCT-0001/26` per account and year; never deleted, only voided. |
 | **Security deposit** | A refundable amount collected up front. Refund = deposit actually paid − damages, never below zero. |
 | **Impersonation** | An audited session in which a super admin browses the app as another user. |
 
@@ -303,7 +303,7 @@ Indexes: `(account_id, status)`, `(tenant_id, status)`, `(unit_id, status)`.
 | `account_id` | FK → `accounts.id`, cascade delete |
 | `lease_id` | FK → `leases.id`, cascade delete |
 | `tenant_id` | FK → `tenants.id`, cascade delete |
-| `serial` / `number` | Per-account sequence; `INV-0001`. Unique with `account_id`. |
+| `serial` / `number` | Per-account, per-year sequence; for example `serial = 1`, `number = INV-0001/26`. `number` is unique with `account_id`; serials restart each year. |
 | `type` | `deposit` / `rent` (`App\Enums\InvoiceType`) |
 | `status` | `issued` / `partial` / `paid` / `void` (`App\Enums\InvoiceStatus`); overdue is derived |
 | `issued_on` / `due_on` | Required dates |
@@ -313,8 +313,8 @@ Indexes: `(account_id, status)`, `(tenant_id, status)`, `(unit_id, status)`.
 | `notes` | Nullable text |
 | timestamps | |
 
-Indexes: unique `(account_id, number)`, unique `(account_id, serial)`,
-`(account_id, status, due_on)`, `(lease_id, type)`, `tenant_id`.
+Indexes: unique `(account_id, number)`, `(account_id, status, due_on)`,
+`(lease_id, type)`, `tenant_id`.
 
 ### `invoice_lines`
 
@@ -330,7 +330,7 @@ Index: `invoice_id`. A line keeps the human description (e.g.
 | `id` | |
 | `account_id` | FK → `accounts.id`, cascade delete |
 | `invoice_id` | FK → `invoices.id`, cascade delete |
-| `serial` / `number` | Per-account sequence; `RCT-0001`. Unique with `account_id`. |
+| `serial` / `number` | Per-account, per-year sequence; for example `serial = 1`, `number = RCT-0001/26`. `number` is unique with `account_id`; serials restart each year. |
 | `amount` | Decimal 12,2 |
 | `paid_on` | Date |
 | `method` | How the payer paid: `App\Enums\PaymentMethod` (`cash`, `mpesa`, `bank_transfer`, `card`, `cheque`, `other`) |
@@ -344,13 +344,24 @@ Index: `invoice_id`. A line keeps the human description (e.g.
 | `voided_at` / `void_reason` | Nullable; payments are voided, never deleted |
 | timestamps | |
 
-Indexes: unique `(account_id, number)`, unique `(account_id, serial)`,
+Indexes: unique `(account_id, number)`,
 unique `(account_id, provider, provider_reference)`, `invoice_id`,
 `(account_id, paid_on)`, `(account_id, status, channel)`.
 
 Only **settled, non-void** payments count towards an invoice's `amount_paid`.
 Pending collections reserve part of the balance so the same money cannot be
 recorded twice; failed ones are kept as an audit trail.
+
+### `document_number_sequences`
+
+Stores one counter per account, document name (`INV` or `RCT`), and calendar
+year. `count` is incremented under an account row lock, so numbering does not
+scan all invoices or payments and concurrent writes cannot claim the same
+number. The displayed number uses a four-digit minimum and a two-digit year,
+such as `INV-0001/26` or `RCT-0001/26`.
+
+Columns: `id`, `account_id` (FK, cascade), `name`, `count`, `year`, timestamps.
+Unique index: `(account_id, name, year)`.
 
 ### `impersonations`
 
@@ -495,10 +506,12 @@ property detail, units index and tenants index.
 
 ### Numbering and issuing
 
-- `App\Support\InvoiceIssuer` issues invoices. Numbers are `INV-0001`, `INV-0002`…
-  per account: it locks the `accounts` row, reads `max(serial)`, and inserts
-  within the same transaction. Payments do the same in `InvoiceLedger`
-  (`RCT-0001`…). Gaps are acceptable; numbers are never reused.
+- `App\Support\InvoiceIssuer` issues invoices and `App\Support\InvoiceLedger`
+  assigns receipt numbers through `App\Support\DocumentNumberGenerator`.
+  The generator locks the account row, increments the matching
+  `document_number_sequences` row for that document type and year, and stores
+  labels such as `INV-0001/26` and `RCT-0001/26`. Gaps are acceptable; numbers
+  are never reused.
 - Each invoice gets one `invoice_lines` row carrying the descriptive text. The
   deposit line is rewritten if the deposit changes; rent lines are historical.
 - **Next rent invoice:** `POST /leases/{lease}/rent-invoices` issues the month
