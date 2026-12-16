@@ -109,7 +109,7 @@
 
     <div class="amount-box">
         <div class="label">{{ __('Amount received') }}</div>
-        <div class="amount">{{ \Illuminate\Support\Number::currency((float) $payment->amount, $account->currency, 'en_KE', 2) }}</div>
+        <div class="amount">{{ \App\Support\Money::format((float) $payment->amount, $account->currency, 2) }}</div>
     </div>
 
     <table class="meta">
@@ -137,11 +137,11 @@
         @endif
         <tr>
             <td class="label-cell">{{ __('Invoice total') }}</td>
-            <td class="value-cell">{{ \Illuminate\Support\Number::currency((float) $invoice->total_amount, $account->currency, 'en_KE', 2) }}</td>
+            <td class="value-cell">{{ \App\Support\Money::format((float) $invoice->total_amount, $account->currency, 2) }}</td>
         </tr>
         <tr>
             <td class="label-cell">{{ __('Invoice balance') }}</td>
-            <td class="value-cell">{{ \Illuminate\Support\Number::currency($invoice->balance(), $account->currency, 'en_KE', 2) }}</td>
+            <td class="value-cell">{{ \App\Support\Money::format($invoice->balance(), $account->currency, 2) }}</td>
         </tr>
     </table>
 

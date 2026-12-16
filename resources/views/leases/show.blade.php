@@ -85,7 +85,7 @@
 
                 <x-stat-card
                     :label="__('Deposit collected')"
-                    :hint="$lease->hasRefundBeenPaid() ? __('Refunded :amount', ['amount' => \Illuminate\Support\Number::currency((float) $lease->deposit_refund_amount, $account->currency, 'en_KE', 0)]) : __('Refundable at move-out')"
+                    :hint="$lease->hasRefundBeenPaid() ? __('Refunded :amount', ['amount' => \App\Support\Money::format((float) $lease->deposit_refund_amount, $account->currency, 0)]) : __('Refundable at move-out')"
                     tone="violet"
                 >
                     <x-slot name="value">
@@ -95,7 +95,7 @@
 
                 <x-stat-card
                     :label="$lease->hasRefundBeenPaid() ? __('Deposit refunded') : __('Refund due')"
-                    :hint="$lease->isActive() ? __('Available once the lease ends') : __('After :amount damages', ['amount' => \Illuminate\Support\Number::currency((float) $lease->damage_amount, $account->currency, 'en_KE', 0)])"
+                    :hint="$lease->isActive() ? __('Available once the lease ends') : __('After :amount damages', ['amount' => \App\Support\Money::format((float) $lease->damage_amount, $account->currency, 0)])"
                     tone="green"
                 >
                     <x-slot name="value">
@@ -112,7 +112,7 @@
 
             @if ($lease->uncoveredDamages() > 0)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
-                    {{ __('Damages exceed the deposit collected by :amount. The uncovered balance is not invoiced.', ['amount' => \Illuminate\Support\Number::currency($lease->uncoveredDamages(), $account->currency, 'en_KE', 2)]) }}
+                    {{ __('Damages exceed the deposit collected by :amount. The uncovered balance is not invoiced.', ['amount' => \App\Support\Money::format($lease->uncoveredDamages(), $account->currency, 2)]) }}
                 </div>
             @endif
 
@@ -137,7 +137,7 @@
                             <dt class="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-gray-400">{{ __('Refund status') }}</dt>
                             <dd class="mt-1 font-medium text-gray-900 dark:text-gray-100">
                                 @if ($lease->hasRefundBeenPaid())
-                                    {{ __(':amount refunded :date', ['amount' => \Illuminate\Support\Number::currency((float) $lease->deposit_refund_amount, $account->currency, 'en_KE', 2), 'date' => $lease->deposit_refunded_on->format('j M Y')]) }}
+                                    {{ __(':amount refunded :date', ['amount' => \App\Support\Money::format((float) $lease->deposit_refund_amount, $account->currency, 2), 'date' => $lease->deposit_refunded_on->format('j M Y')]) }}
                                 @else
                                     <span class="text-amber-600 dark:text-amber-400">{{ __('Awaiting refund') }}</span>
                                 @endif
@@ -392,7 +392,7 @@
         <x-form-modal
             name="lease-refund"
             :title="__('Record deposit refund')"
-            :subtitle="__('Refund :amount to :tenant.', ['amount' => \Illuminate\Support\Number::currency($lease->refundDue(), $account->currency, 'en_KE', 2), 'tenant' => $lease->tenant?->name])"
+            :subtitle="__('Refund :amount to :tenant.', ['amount' => \App\Support\Money::format($lease->refundDue(), $account->currency, 2), 'tenant' => $lease->tenant?->name])"
             :show="old('_modal') === 'lease-refund'"
         >
             <form method="POST" action="{{ route('leases.refund', $lease) }}" class="space-y-6">

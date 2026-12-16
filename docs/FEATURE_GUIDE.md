@@ -283,7 +283,7 @@ The rule in one line: **refund = max(deposit actually collected − damages, 0)*
 - `#[Fillable([...])]` on models rather than a `$fillable` property.
 - Model helpers must not lazy-load — `Model::preventLazyLoading()` is enabled outside production. Use `relationLoaded('x') ? $this->x : $this->x()->first()`, and eager load in controllers.
 - Qualify columns inside scopes: `$query->qualifyColumn('status')`. `HasManyThrough` joins tables that share column names.
-- Money: `decimal(12,2)` columns, `'decimal:2'` casts, and `round((float) $value, 2)` before comparing. Never compare floats directly.
+- Money: `decimal(12,2)` columns, `'decimal:2'` casts, and `round((float) $value, 2)` before comparing. Never compare floats directly. Render amounts with `<x-money>` or `App\Support\Money::format()` — never `Number::currency()`, which requires the `intl` extension that some hosts (including the Render image) omit.
 - Multi-step writes: a class in `app/Support`, `DB::transaction`, `lockForUpdate()` on rows you read-then-write, and `ValidationException::withMessages([...])` for business-rule failures (these render as normal field errors).
 - Fixed vocabularies are backed enums with `label()`; derive transient state ("overdue") with a method instead of storing it.
 

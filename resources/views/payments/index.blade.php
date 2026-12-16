@@ -253,7 +253,7 @@
                         <option value="">{{ __('Select a tenant with an open balance') }}</option>
                         @foreach ($tenants as $option)
                             <option value="{{ $option['id'] }}" @selected((string) old('tenant_id') === (string) $option['id'])>
-                                {{ $option['name'] }} — {{ \Illuminate\Support\Number::currency($option['outstanding'], $account->currency, 'en_KE', 0) }} {{ __('outstanding') }}
+                                {{ $option['name'] }} — {{ \App\Support\Money::format($option['outstanding'], $account->currency, 0) }} {{ __('outstanding') }}
                             </option>
                         @endforeach
                     </x-select-input>

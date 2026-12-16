@@ -209,7 +209,7 @@
                     @if ($invoice->period_start)
                         <td>{{ $invoice->period_start->format('j M Y') }} – {{ $invoice->period_end?->format('j M Y') }}</td>
                     @endif
-                    <td class="right">{{ \Illuminate\Support\Number::currency((float) $line->amount, $account->currency, 'en_KE', 2) }}</td>
+                    <td class="right">{{ \App\Support\Money::format((float) $line->amount, $account->currency, 2) }}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -218,15 +218,15 @@
     <table class="totals">
         <tr>
             <td>{{ __('Total') }}</td>
-            <td class="right">{{ \Illuminate\Support\Number::currency((float) $invoice->total_amount, $account->currency, 'en_KE', 2) }}</td>
+            <td class="right">{{ \App\Support\Money::format((float) $invoice->total_amount, $account->currency, 2) }}</td>
         </tr>
         <tr>
             <td>{{ __('Paid') }}</td>
-            <td class="right">{{ \Illuminate\Support\Number::currency((float) $invoice->amount_paid, $account->currency, 'en_KE', 2) }}</td>
+            <td class="right">{{ \App\Support\Money::format((float) $invoice->amount_paid, $account->currency, 2) }}</td>
         </tr>
         <tr class="grand">
             <td>{{ __('Balance') }}</td>
-            <td class="right">{{ \Illuminate\Support\Number::currency($invoice->balance(), $account->currency, 'en_KE', 2) }}</td>
+            <td class="right">{{ \App\Support\Money::format($invoice->balance(), $account->currency, 2) }}</td>
         </tr>
     </table>
 
@@ -246,7 +246,7 @@
                         <td>{{ $payment->number }}</td>
                         <td>{{ $payment->paid_on->format('j M Y') }}</td>
                         <td>{{ $payment->method->label() }}</td>
-                        <td class="right">{{ \Illuminate\Support\Number::currency((float) $payment->amount, $account->currency, 'en_KE', 2) }}</td>
+                        <td class="right">{{ \App\Support\Money::format((float) $payment->amount, $account->currency, 2) }}</td>
                     </tr>
                 @endforeach
             </tbody>

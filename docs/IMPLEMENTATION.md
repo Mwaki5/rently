@@ -605,6 +605,10 @@ property detail, units index and tenants index.
   every layout, reads `localStorage.theme` (falling back to the OS preference) and
   toggles `.dark` on `<html>` before first paint. The app top bar has a
   sun/moon toggle that updates the class and stores `light`/`dark`.
+- Money is rendered through `<x-money>` and `App\Support\Money::format()`, which
+  group thousands and prefix a symbol (`KES` → `Ksh`) using `number_format`. Do not
+  use `Illuminate\Support\Number::currency()` in views or PDFs: it needs the `intl`
+  extension, which the Render PHP image does not include.
 - Create/edit forms and delete confirmations are modals, not page navigations:
   - `x-form-modal` wraps `x-modal` with a title/subtitle header and close button.
   - Modal transitions run for 200 ms in and 200 ms out (400 ms round trip).

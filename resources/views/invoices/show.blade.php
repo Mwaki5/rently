@@ -219,7 +219,7 @@
         <x-form-modal
             name="invoice-payment"
             :title="__('Record a payment')"
-            :subtitle="__('Balance due :amount.', ['amount' => \Illuminate\Support\Number::currency($invoice->balance(), $account->currency, 'en_KE', 2)])"
+            :subtitle="__('Balance due :amount.', ['amount' => \App\Support\Money::format($invoice->balance(), $account->currency, 2)])"
             :show="old('_modal') === 'invoice-payment'"
         >
             <form method="POST" action="{{ route('invoices.payments.store', $invoice) }}" class="space-y-6">
