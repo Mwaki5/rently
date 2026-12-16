@@ -31,8 +31,22 @@ class LeaseController extends Controller
 
         $account = $this->tenancy->requireAccount();
         $status = $request->query('status');
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+        $searchPattern = '%'.mb_strtolower($search).'%';
 
         $leases = $account->leases()
+            ->when($search !== '', function ($query) use ($searchPattern): void {
+                $query->where(function ($query) use ($searchPattern): void {
+                    $query->whereHas('tenant', fn ($tenantQuery) => $tenantQuery
+                        ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]))
+                        ->orWhereHas('unit', fn ($unitQuery) => $unitQuery
+                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]))
+                        ->orWhereHas('unit.property', fn ($propertyQuery) => $propertyQuery
+                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]))
+                        ->orWhereHas('invoices', fn ($invoiceQuery) => $invoiceQuery
+                            ->whereRaw('LOWER(number) LIKE ?', [$searchPattern]));
+                });
+            })
             ->with(['tenant', 'unit.property', 'invoices'])
             ->when(
                 in_array($status, ['active', 'ended'], true),
@@ -48,6 +62,7 @@ class LeaseController extends Controller
             'account' => $account,
             'leases' => $leases,
             'status' => $status,
+            'search' => $search,
         ]);
     }
 

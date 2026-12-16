@@ -39,6 +39,12 @@
             </svg>
             @break
 
+        @case('invoice')
+            <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 3.75h5.379c.597 0 1.17.237 1.591.659l4.371 4.371c.422.422.659.994.659 1.591v9.129a1.5 1.5 0 01-1.5 1.5H5.25a1.5 1.5 0 01-1.5-1.5v-13.5a2.25 2.25 0 012.25-2.25h2.25zm6 0v5.25h5.25M8.25 13.5h7.5m-7.5 3.75h7.5" />
+            </svg>
+            @break
+
         @case('key')
             <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />

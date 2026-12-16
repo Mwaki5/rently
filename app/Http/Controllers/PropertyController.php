@@ -23,19 +23,31 @@ class PropertyController extends Controller
         Gate::authorize('viewAny', Property::class);
 
         $account = $tenancy->requireAccount();
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+        $searchPattern = '%'.mb_strtolower($search).'%';
 
         $properties = $account->properties()
+            ->when($search !== '', function ($query) use ($searchPattern): void {
+                $query->where(function ($query) use ($searchPattern): void {
+                    $query->whereRaw('LOWER(name) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(address_line) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(city) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(region) LIKE ?', [$searchPattern]);
+                });
+            })
             ->withCount([
                 'units',
                 'units as vacant_units_count' => fn ($query) => $query->where('status', UnitStatus::Vacant),
             ])
             ->latest()
             ->latest('id')
-            ->paginate(9);
+            ->paginate(9)
+            ->withQueryString();
 
         return view('properties.index', [
             'account' => $account,
             'properties' => $properties,
+            'search' => $search,
         ]);
     }
 

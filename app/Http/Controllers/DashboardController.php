@@ -19,6 +19,7 @@ class DashboardController extends Controller
         $account = $tenancy->requireAccount();
 
         $propertiesCount = $account->properties()->count();
+        $unitTypesCount = $account->unitTypes()->count();
         $activeTenantsCount = $account->tenants()->active()->count();
 
         $unitStatusCounts = $account->units()
@@ -55,6 +56,52 @@ class DashboardController extends Controller
             ->sum('deposit_refund_amount');
 
         $depositsHeld = max(0.0, round($depositPaid - $refunded, 2));
+
+        $hasProperties = $propertiesCount > 0;
+        $hasUnitTypes = $unitTypesCount > 0;
+        $hasUnits = $unitsCount > 0;
+        $hasLeases = $account->leases()->exists();
+        $hasPayments = $account->payments()->exists();
+
+        $setupSteps = [
+            [
+                'title' => __('Add a property'),
+                'description' => __('Create the building or location where you rent out units.'),
+                'href' => route('properties.index'),
+                'complete' => $hasProperties,
+                'available' => true,
+            ],
+            [
+                'title' => __('Create a unit type'),
+                'description' => __('Set a reusable rent and deposit for rooms such as bedsitters or shops.'),
+                'href' => route('unit-types.index'),
+                'complete' => $hasUnitTypes,
+                'available' => $hasProperties,
+            ],
+            [
+                'title' => __('Add your units'),
+                'description' => __('Create the rooms or spaces tenants can lease.'),
+                'href' => route('units.index'),
+                'complete' => $hasUnits,
+                'available' => $hasProperties && $hasUnitTypes,
+            ],
+            [
+                'title' => __('Start your first lease'),
+                'description' => __('Add a tenant to a vacant unit to create the lease and initial invoices.'),
+                'href' => route('tenants.index'),
+                'complete' => $hasLeases,
+                'available' => $hasUnits,
+            ],
+            [
+                'title' => __('Record your first payment'),
+                'description' => __('Record a tenant payment and track it against open invoices.'),
+                'href' => route('payments.index'),
+                'complete' => $hasPayments,
+                'available' => $hasLeases,
+            ],
+        ];
+
+        $setupCompleteCount = collect($setupSteps)->where('complete', true)->count();
 
         $stats = [
             'properties' => $propertiesCount,
@@ -94,6 +141,9 @@ class DashboardController extends Controller
         return view('dashboard', [
             'account' => $account,
             'stats' => $stats,
+            'setupSteps' => $setupSteps,
+            'setupCompleteCount' => $setupCompleteCount,
+            'showSetupChecklist' => $setupCompleteCount < count($setupSteps),
             'recentProperties' => $recentProperties,
             'vacantUnits' => $vacantUnits,
         ]);

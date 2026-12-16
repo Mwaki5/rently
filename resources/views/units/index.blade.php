@@ -24,10 +24,17 @@
                 </a>
             </x-page-header>
 
+            <x-list-search
+                :action="route('units.index')"
+                :value="$search"
+                input-id="unit-search"
+                :placeholder="__('Unit, property, type or tenant')"
+            />
+
             @if ($units->isEmpty())
                 <x-empty-state
-                    :title="__('No units yet')"
-                    :description="__('Add a room or space and choose which property it belongs to.')"
+                    :title="$search !== '' ? __('No units match your search') : __('No units yet')"
+                    :description="$search !== '' ? __('Try a different unit, property, type or tenant name.') : __('Add a room or space and choose which property it belongs to.')"
                 >
                     <x-slot name="icon">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">

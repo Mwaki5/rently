@@ -17,10 +17,17 @@
                 </button>
             </x-page-header>
 
+            <x-list-search
+                :action="route('properties.index')"
+                :value="$search"
+                input-id="property-search"
+                :placeholder="__('Property, city or address')"
+            />
+
             @if ($properties->isEmpty())
                 <x-empty-state
-                    :title="__('No properties yet')"
-                    :description="__('Add your first rental building to begin creating units.')"
+                    :title="$search !== '' ? __('No properties match your search') : __('No properties yet')"
+                    :description="$search !== '' ? __('Try another property name or location.') : __('Add your first rental building to begin creating units.')"
                 >
                     <x-slot name="icon">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
@@ -28,6 +35,7 @@
                         </svg>
                     </x-slot>
 
+                    @if ($search === '')
                     <button
                         type="button"
                         x-on:click="$dispatch('open-modal', 'property-create')"
@@ -35,6 +43,7 @@
                     >
                         {{ __('Add property') }}
                     </button>
+                    @endif
                 </x-empty-state>
             @else
                 <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/50 dark:border-gray-800 dark:bg-gray-900 dark:shadow-none">

@@ -38,11 +38,13 @@
                 {{ __('Dashboard') }}
             </x-sidebar-link>
 
+            <p class="px-3 pt-5 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">{{ __('Portfolio') }}</p>
+
             <x-sidebar-link :href="route('properties.index')" icon="building" :active="request()->routeIs('properties.*')">
                 {{ __('Properties') }}
             </x-sidebar-link>
 
-               <x-sidebar-link :href="route('unit-types.index')" icon="types" :active="request()->routeIs('unit-types.*')">
+            <x-sidebar-link :href="route('unit-types.index')" icon="types" :active="request()->routeIs('unit-types.*')">
                 {{ __('Unit types') }}
             </x-sidebar-link>
 
@@ -50,13 +52,18 @@
                 {{ __('Units') }}
             </x-sidebar-link>
 
+            <p class="px-3 pt-5 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">{{ __('Leasing & money') }}</p>
 
             <x-sidebar-link :href="route('tenants.index')" icon="tenants" :active="request()->routeIs('tenants.*')">
                 {{ __('Tenants') }}
             </x-sidebar-link>
 
-            <x-sidebar-link :href="route('leases.index')" icon="leases" :active="request()->routeIs('leases.*', 'invoices.*')">
-                {{ __('Leases & invoices') }}
+            <x-sidebar-link :href="route('leases.index')" icon="leases" :active="request()->routeIs('leases.*')">
+                {{ __('Leases') }}
+            </x-sidebar-link>
+
+            <x-sidebar-link :href="route('invoices.index')" icon="invoice" :active="request()->routeIs('invoices.*')">
+                {{ __('Invoices') }}
             </x-sidebar-link>
 
             <x-sidebar-link :href="route('payments.index')" icon="payments" :active="request()->routeIs('payments.*')">

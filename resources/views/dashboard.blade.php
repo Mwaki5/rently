@@ -20,6 +20,32 @@
                 </button>
             </x-page-header>
 
+            <section class="flex flex-col gap-4 rounded-xl border border-indigo-100 bg-white px-4 py-3 shadow-sm shadow-slate-200/30 sm:flex-row sm:items-center sm:justify-between dark:border-indigo-950 dark:bg-gray-900 dark:shadow-none" aria-label="{{ __('Getting started') }}">
+                <div class="flex items-start gap-3">
+                    <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6.75 6.75 0 100-13.5 6.75 6.75 0 000 13.5zM12 11.25v4.5m0-7.5h.008v.008H12V8.25z" />
+                        </svg>
+                    </span>
+                    <div>
+                        <p class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ __('New to Rently?') }}</p>
+                        <p class="mt-0.5 text-sm text-slate-500 dark:text-gray-400">{{ __('Click to view the step-by-step setup guide, with examples.') }}</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3 sm:shrink-0">
+                    <p class="text-xs font-medium text-slate-500 dark:text-gray-400">
+                        {{ __(':complete of :total steps complete', ['complete' => $setupCompleteCount, 'total' => count($setupSteps)]) }}
+                    </p>
+                    <button type="button" x-on:click="$dispatch('open-modal', 'setup-guide')" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-950">
+                        {{ __('View setup guide') }}
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                        </svg>
+                    </button>
+                </div>
+            </section>
+
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <x-stat-card
                     :label="__('Properties')"
@@ -237,6 +263,85 @@
             </div>
         </div>
     </div>
+
+    <x-modal name="setup-guide" max-width="2xl">
+        <div class="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5 dark:border-gray-800">
+            <div>
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ __('Set up your rental portfolio') }}</h2>
+                <p class="mt-1 text-sm text-slate-500 dark:text-gray-400">{{ __('Follow these steps in order. The examples use a small Nairobi apartment building; adjust names and amounts to match your rentals.') }}</p>
+                <p class="mt-2 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                    {{ __(':complete of :total steps complete', ['complete' => $setupCompleteCount, 'total' => count($setupSteps)]) }}
+                </p>
+            </div>
+            <button type="button" x-on:click="$dispatch('close-modal', 'setup-guide')" class="-me-2 -mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-gray-800 dark:hover:text-gray-200" aria-label="{{ __('Close') }}">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="max-h-[70vh] space-y-4 overflow-y-auto px-6 py-5">
+            @foreach ($setupSteps as $index => $step)
+                <article class="rounded-xl border border-slate-200 p-4 dark:border-gray-800">
+                    <div class="flex items-start gap-3">
+                        <span @class([
+                            'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                            'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' => $step['complete'],
+                            'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' => ! $step['complete'],
+                        ])>
+                            @if ($step['complete'])
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                </svg>
+                                <span class="sr-only">{{ __('Complete') }}</span>
+                            @else
+                                {{ $index + 1 }}
+                            @endif
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ $step['title'] }}</h3>
+                            <p class="mt-1 text-sm text-slate-600 dark:text-gray-300">{{ $step['description'] }}</p>
+                            <p class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-gray-800 dark:text-gray-300">
+                                <span class="font-semibold text-slate-800 dark:text-gray-100">{{ __('Example:') }}</span>
+                                @switch($index)
+                                    @case(0)
+                                        {{ __('Create “Sunrise Apartments” in Westlands, Nairobi. Use one property for each building or rental location you manage.') }}
+                                        @break
+                                    @case(1)
+                                        {{ __('Create “Bedsitter” with Ksh 8,000 monthly rent and an optional Ksh 8,000 deposit. Create another type for a 1 bedroom unit at Ksh 18,000 if needed.') }}
+                                        @break
+                                    @case(2)
+                                        {{ __('Select Sunrise Apartments, choose the Bedsitter type, and name units A-01 and A-02. The unit type supplies the suggested rent and deposit.') }}
+                                        @break
+                                    @case(3)
+                                        {{ __('Add Jane Wanjiku, choose vacant unit A-01, enter the move-in date, and review the rent and deposit. Assigning a vacant unit starts the lease and issues its initial invoices.') }}
+                                        @break
+                                    @case(4)
+                                        {{ __('When Jane pays Ksh 8,000 by M-Pesa, record the tenant, amount, date, channel, and transaction reference. The ledger applies confirmed payments to the oldest open invoices first.') }}
+                                        @break
+                                @endswitch
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 flex items-center justify-between gap-3 pl-10">
+                        @if ($step['complete'])
+                            <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">{{ __('Done') }}</span>
+                        @elseif ($step['available'])
+                            <a href="{{ $step['href'] }}" class="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                                {{ __('Go to :step', ['step' => $step['title']]) }}
+                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                                </svg>
+                            </a>
+                        @else
+                            <span class="text-xs text-slate-400 dark:text-gray-500">{{ __('Complete earlier steps to unlock this step.') }}</span>
+                        @endif
+                    </div>
+                </article>
+            @endforeach
+        </div>
+    </x-modal>
 
     <x-form-modal
         name="property-create"

@@ -2,7 +2,7 @@
     <div class="px-4 py-8 sm:px-6 lg:px-8">
         <div class="mx-auto max-w-5xl space-y-6">
             <nav class="flex items-center gap-1.5 text-sm text-slate-500 dark:text-gray-400" aria-label="{{ __('Breadcrumb') }}">
-                <a href="{{ route('leases.index') }}" class="hover:text-slate-900 dark:hover:text-gray-200">{{ __('Leases') }}</a>
+                <a href="{{ route('invoices.index') }}" class="hover:text-slate-900 dark:hover:text-gray-200">{{ __('Invoices') }}</a>
                 <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                 </svg>

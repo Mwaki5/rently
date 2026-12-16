@@ -86,6 +86,18 @@ test('a manually recorded payment is settled immediately and shows the manual ch
         ->assertSee('Recorded manually');
 });
 
+test('an owner can search payments by receipt number', function () {
+    [$user, $account, $lease, $invoice] = paymentLedgerContext();
+    Payment::factory()->for($account)->forInvoice($invoice)->create([
+        'number' => 'RCT-SEARCH-0042',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('payments.index', ['q' => 'rct-search-0042']))
+        ->assertOk()
+        ->assertSee('RCT-SEARCH-0042');
+});
+
 test('a pending provider collection only touches the invoice once it settles', function () {
     [$user, $account, $lease, $invoice] = paymentLedgerContext();
 

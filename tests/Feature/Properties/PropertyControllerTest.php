@@ -27,6 +27,23 @@ test('the index only lists properties that belong to the authenticated account',
         ->assertDontSee($otherProperty->name);
 });
 
+test('an owner can search properties by name or location', function () {
+    $user = User::factory()->create();
+    $account = Account::findOrFail($user->account_id);
+
+    $property = Property::factory()->for($account)->create([
+        'name' => 'Cedar Court',
+        'city' => 'Nairobi',
+    ]);
+    Property::factory()->for($account)->create(['name' => 'Lakeside House']);
+
+    $this->actingAs($user)
+        ->get(route('properties.index', ['q' => 'NAIROBI']))
+        ->assertOk()
+        ->assertSee($property->name)
+        ->assertDontSee('Lakeside House');
+});
+
 test('an owner can create a property for their account', function () {
     $user = User::factory()->create();
 

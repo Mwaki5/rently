@@ -30,7 +30,7 @@
                 ->implode('');
         @endphp
 
-        <div x-data="{ sidebarOpen: false, dark: document.documentElement.classList.contains('dark') }" class="min-h-screen bg-[#f4f7fb] dark:bg-gray-950">
+        <div id="app-shell" x-data="{ sidebarOpen: false, dark: document.documentElement.classList.contains('dark') }" class="min-h-screen bg-[#f4f7fb] dark:bg-gray-950">
             <!-- Mobile sidebar backdrop -->
             <div
                 x-show="sidebarOpen"
@@ -188,6 +188,24 @@
 
                     {{ $slot }}
                 </main>
+            </div>
+        </div>
+
+        <div
+            id="page-loading-overlay"
+            hidden
+            role="status"
+            aria-live="polite"
+            aria-hidden="true"
+            tabindex="-1"
+            class="fixed inset-0 z-[100] items-center justify-center bg-slate-950/45 px-4 backdrop-blur-sm"
+        >
+            <div class="flex min-w-64 items-center gap-4 rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-2xl shadow-slate-950/20 dark:border-gray-700 dark:bg-gray-900">
+                <svg class="h-6 w-6 shrink-0 animate-spin text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                    <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+                </svg>
+                <span class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ __('Loading page…') }}</span>
             </div>
         </div>
     </body>

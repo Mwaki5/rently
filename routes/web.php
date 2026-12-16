@@ -47,6 +47,7 @@ Route::middleware(['auth', 'verified', 'role:owner', 'account.active'])->group(f
     Route::post('leases/{lease}/rent-invoices', [LeaseController::class, 'storeRentInvoice'])->name('leases.rent-invoices.store');
     Route::patch('leases/{lease}/refund', [LeaseController::class, 'refund'])->name('leases.refund');
 
+    Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
     Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
     Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->name('invoices.pdf');
     Route::patch('invoices/{invoice}/void', [InvoiceController::class, 'void'])->name('invoices.void');

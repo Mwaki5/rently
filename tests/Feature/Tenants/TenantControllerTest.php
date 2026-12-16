@@ -50,6 +50,28 @@ test('the tenants index only lists renters in the authenticated account', functi
         ->assertDontSee('Other Renter');
 });
 
+test('an owner can search tenants by name or phone', function () {
+    [$user, $account] = tenantTestContext();
+
+    Tenant::factory()->forAccount($account)->create([
+        'name' => 'Morgan Searchable',
+        'phone' => '+254700001234',
+    ]);
+    Tenant::factory()->forAccount($account)->create(['name' => 'Alex Other']);
+
+    $this->actingAs($user)
+        ->get(route('tenants.index', ['q' => 'morgan searchable']))
+        ->assertOk()
+        ->assertSee('Morgan Searchable')
+        ->assertDontSee('Alex Other');
+
+    $this->actingAs($user)
+        ->get(route('tenants.index', ['q' => '+254700001234']))
+        ->assertOk()
+        ->assertSee('Morgan Searchable')
+        ->assertDontSee('Alex Other');
+});
+
 test('an owner can add a tenant and occupy a vacant unit', function () {
     [$user, $account, $property, $unit] = tenantTestContext();
 

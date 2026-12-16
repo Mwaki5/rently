@@ -49,6 +49,27 @@ test('the dashboard summarises the authenticated account', function () {
         ->assertSee($secondProperty->name);
 });
 
+test('the dashboard guides a new owner through rental setup in order', function () {
+    $account = Account::factory()->create();
+    $user = User::factory()->for($account)->create();
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('New to Rently?')
+        ->assertSee('View setup guide')
+        ->assertSee('Set up your rental portfolio')
+        ->assertSee('Add a property')
+        ->assertSee('Create a unit type')
+        ->assertSee('Add your units')
+        ->assertSee('Start your first lease')
+        ->assertSee('Record your first payment')
+        ->assertSee('Sunrise Apartments')
+        ->assertSee('Jane Wanjiku')
+        ->assertDontSee('setup-checklist-heading')
+        ->assertViewHas('setupCompleteCount', 0);
+});
+
 test('the dashboard does not include properties or units from another account', function () {
     $account = Account::factory()->create();
     $user = User::factory()->for($account)->create();

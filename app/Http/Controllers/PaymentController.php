@@ -32,6 +32,8 @@ class PaymentController extends Controller
 
         $status = $request->query('status');
         $channel = $request->query('channel');
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+        $searchPattern = '%'.mb_strtolower($search).'%';
 
         if (! in_array($status, array_column(PaymentStatus::cases(), 'value'), true)) {
             $status = null;
@@ -45,6 +47,17 @@ class PaymentController extends Controller
             ->with(['invoice.lease.tenant', 'invoice.lease.unit'])
             ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->when($channel !== null, fn ($query) => $query->where('channel', $channel))
+            ->when($search !== '', function ($query) use ($searchPattern): void {
+                $query->where(function ($query) use ($searchPattern): void {
+                    $query->whereRaw('LOWER(payments.number) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(reference) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(provider_reference) LIKE ?', [$searchPattern])
+                        ->orWhereHas('invoice', fn ($invoiceQuery) => $invoiceQuery
+                            ->whereRaw('LOWER(number) LIKE ?', [$searchPattern])
+                            ->orWhereHas('tenant', fn ($tenantQuery) => $tenantQuery
+                                ->whereRaw('LOWER(name) LIKE ?', [$searchPattern])));
+                });
+            })
             ->orderByDesc('paid_on')
             ->orderByDesc('id')
             ->paginate(20)
@@ -84,6 +97,7 @@ class PaymentController extends Controller
             'tenants' => $tenants,
             'status' => $status,
             'channel' => $channel,
+            'search' => $search,
             'totals' => [
                 'settled' => (float) $account->payments()->settled()->sum('amount'),
                 'pending' => (float) $account->payments()->pending()->sum('amount'),

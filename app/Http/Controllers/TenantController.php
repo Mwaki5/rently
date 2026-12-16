@@ -12,6 +12,7 @@ use App\Models\Unit;
 use App\Support\Tenancy;
 use App\Support\TenantLifecycle;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -24,17 +25,28 @@ class TenantController extends Controller
     /**
      * Display the account's tenants.
      */
-    public function index(Tenancy $tenancy): View
+    public function index(Request $request, Tenancy $tenancy): View
     {
         Gate::authorize('viewAny', Tenant::class);
 
         $account = $tenancy->requireAccount();
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+        $searchPattern = '%'.mb_strtolower($search).'%';
 
         $tenants = $account->tenants()
+            ->when($search !== '', function ($query) use ($searchPattern): void {
+                $query->where(function ($query) use ($searchPattern): void {
+                    $query->whereRaw('LOWER(tenants.name) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(phone) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(id_number) LIKE ?', [$searchPattern]);
+                });
+            })
             ->with(['unit.property', 'unit.unitType', 'activeLease.depositInvoice', 'latestLease'])
             ->orderBy('status')
             ->orderBy('name')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         $allUnits = $account->units()
             ->with(['property', 'unitType'])
@@ -57,6 +69,7 @@ class TenantController extends Controller
         return view('tenants.index', [
             'account' => $account,
             'tenants' => $tenants,
+            'search' => $search,
             'units' => $vacantUnits,
             'unitChoices' => $unitChoices,
         ]);
@@ -82,11 +95,16 @@ class TenantController extends Controller
      */
     public function store(StoreTenantRequest $request, Tenancy $tenancy): RedirectResponse
     {
-        $this->lifecycle->create($tenancy->requireAccount(), $request->validated());
+        $attributes = $request->validated();
+        $this->lifecycle->create($tenancy->requireAccount(), $attributes);
+
+        $message = filled($attributes['unit_id'] ?? null)
+            ? 'Tenant added and lease started. Initial invoices were issued.'
+            : 'Tenant added.';
 
         return redirect()
             ->route('tenants.index')
-            ->with('success', 'Tenant added.');
+            ->with('success', $message);
     }
 
     /**

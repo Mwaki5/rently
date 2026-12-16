@@ -99,6 +99,9 @@
                 @endforeach
             </x-select-input>
             <x-input-error class="mt-2" :messages="$fieldErrors('unit_id')" />
+            <p class="mt-2 text-xs text-slate-500 dark:text-gray-400">
+                {{ __('Assigning a vacant unit starts a lease and issues the first rent invoice and any required deposit invoice. Leave this blank to record the tenant without a lease.') }}
+            </p>
         </div>
 
         <div>

@@ -78,6 +78,22 @@ test('leasing a unit issues a deposit invoice and a first month rent invoice', f
         ->and($invoices[1]->lines()->count())->toBe(1);
 });
 
+test('an owner can search leases by tenant name or invoice number', function () {
+    [$user, $account, $property, $unit] = leaseBillingContext();
+    $lease = leaseUnit($user, $unit, ['name' => 'Morgan Searchable']);
+    $invoice = $lease->invoices()->firstOrFail();
+
+    $this->actingAs($user)
+        ->get(route('leases.index', ['q' => 'morgan searchable']))
+        ->assertOk()
+        ->assertSee('Morgan Searchable');
+
+    $this->actingAs($user)
+        ->get(route('leases.index', ['q' => $invoice->number]))
+        ->assertOk()
+        ->assertSee('Morgan Searchable');
+});
+
 test('a lease without a deposit only issues the rent invoice', function () {
     [$user, $account, $property, $unit] = leaseBillingContext();
 

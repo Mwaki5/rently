@@ -48,7 +48,9 @@ Last updated: 2026-12-16
 - Role-aware sidebar: owners see Dashboard, Properties, Units, Unit types,
   Tenants and Leases & invoices; super admins see Overview, Accounts and Users.
 - Dashboard with property/unit/vacancy/tenant counts, rent collected this month,
-  outstanding invoice balance and deposits held.
+  outstanding invoice balance and deposits held. Onboarding is a compact
+  **View setup guide** trigger; the detailed progress checklist and examples are
+  in an on-demand modal so they do not dominate the dashboard.
 - Profile editing including phone number.
 - Pest coverage for auth, roles, tenancy isolation, property/unit/tenant CRUD,
   leases, invoices, payments, account status, admin actions and impersonation.
@@ -641,6 +643,23 @@ property detail, units index and tenants index.
   `progress`. The dashboard shows rent **collected this month** (with progress
   against the expected rent), **outstanding invoice balance** and **deposits held**
   (deposit payments minus recorded refunds).
+- Dashboard onboarding uses the shared Alpine `x-modal` pattern. The main page
+  shows a short “New to Rently?” prompt and a **View setup guide** button; the
+  modal contains account progress, ordered setup steps, links to available
+  screens, and practical examples. The sequence is property → unit type → units
+  → tenant/lease → payment. Example: create Sunrise Apartments in Westlands,
+  define Bedsitter at Ksh 8,000/month with an optional Ksh 8,000 deposit, add
+  units A-01 and A-02, assign Jane Wanjiku to A-01, then record her M-Pesa
+  payment. A tenant assigned to a vacant unit starts the lease and issues initial
+  invoices; the ledger applies confirmed payments to the oldest open invoices.
+  `DashboardController` derives progress from account records and the UI plus
+  its examples are in `resources/views/dashboard.blade.php`.
+- Full-page same-tab links and standard form submissions activate the shared
+  blocking loading overlay in `layouts/app.blade.php`. Delegated handlers in
+  `resources/js/app.js` ignore modified clicks, downloads and cross-origin or
+  new-tab navigation; they also clear the overlay when the browser restores a
+  page from its back/forward cache. The overlay marks the app shell inert while
+  the new page is resolving to prevent duplicate actions.
 - Theme: Tailwind uses `darkMode: 'class'`. `x-theme-script` runs in the head of
   every layout, reads `localStorage.theme` (falling back to the OS preference) and
   toggles `.dark` on `<html>` before first paint. The app top bar has a
@@ -753,7 +772,7 @@ Coverage highlights:
   approve/suspend/reactivate, user list and impersonation/return (including
   audit rows and blocked nested/repeat impersonation).
 - Dashboard stats (properties, units, occupancy rate, expected rent, active
-  tenants) and cross-account exclusion.
+  tenants), setup-guide trigger/examples/progress and cross-account exclusion.
 - Phone normalization unit tests.
 
 Feature tests use `RefreshDatabase`. Because the global scope fails closed, tests

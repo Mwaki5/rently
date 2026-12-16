@@ -17,10 +17,17 @@
                 </button>
             </x-page-header>
 
+            <x-list-search
+                :action="route('tenants.index')"
+                :value="$search"
+                input-id="tenant-search"
+                :placeholder="__('Tenant name, phone or email')"
+            />
+
             @if ($tenants->isEmpty())
                 <x-empty-state
-                    :title="__('No tenants yet')"
-                    :description="__('Add a renter and assign them to a vacant unit.')"
+                    :title="$search !== '' ? __('No tenants match your search') : __('No tenants yet')"
+                    :description="$search !== '' ? __('Try another tenant name, phone or email.') : __('Add a renter and assign them to a vacant unit.')"
                 >
                     <x-slot name="icon">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
@@ -155,7 +162,7 @@
     <x-form-modal
         name="tenant-create"
         :title="__('Add tenant')"
-        :subtitle="__('Record a renter for :account.', ['account' => $account->name])"
+        :subtitle="__('Add a renter for :account. Assigning a vacant unit starts a lease and creates its deposit and first-month rent invoices.', ['account' => $account->name])"
         :show="old('_modal') === 'tenant-create'"
     >
         @include('tenants.partials.form', [

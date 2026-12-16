@@ -13,3 +13,11 @@ html.dark {
 [x-cloak] {
     display: none !important;
 }
+
+#page-loading-overlay[hidden] {
+    display: none !important;
+}
+
+.page-loading-active {
+    overflow: hidden;
+}

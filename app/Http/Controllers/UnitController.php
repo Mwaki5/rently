@@ -23,16 +23,31 @@ class UnitController extends Controller
         Gate::authorize('viewAny', Unit::class);
 
         $account = $tenancy->requireAccount();
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+        $searchPattern = '%'.mb_strtolower($search).'%';
 
         $units = $account->units()
+            ->when($search !== '', function ($query) use ($searchPattern): void {
+                $query->where(function ($query) use ($searchPattern): void {
+                    $query->whereRaw('LOWER(units.name) LIKE ?', [$searchPattern])
+                        ->orWhereHas('property', fn ($propertyQuery) => $propertyQuery
+                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]))
+                        ->orWhereHas('unitType', fn ($typeQuery) => $typeQuery
+                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]))
+                        ->orWhereHas('activeTenant', fn ($tenantQuery) => $tenantQuery
+                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]));
+                });
+            })
             ->with(['property', 'unitType', 'activeTenant'])
             ->latest()
             ->latest('id')
-            ->paginate(12);
+            ->paginate(12)
+            ->withQueryString();
 
         return view('units.index', [
             'account' => $account,
             'units' => $units,
+            'search' => $search,
             'properties' => $account->properties()->orderBy('name')->get(),
             'unitTypes' => $account->unitTypes()->orderBy('name')->get(),
         ]);

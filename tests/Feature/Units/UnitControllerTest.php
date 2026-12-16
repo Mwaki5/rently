@@ -48,6 +48,25 @@ test('the units index lists only units in the authenticated account', function (
         ->assertDontSee('Other Unit');
 });
 
+test('an owner can search units by unit or property name', function () {
+    [$user, $account, $property] = unitTestContext();
+    $property->update(['name' => 'Cedar Court']);
+    Unit::factory()->forProperty($property)->create(['name' => 'A1']);
+    Unit::factory()->forProperty($property)->create(['name' => 'B2']);
+
+    $this->actingAs($user)
+        ->get(route('units.index', ['q' => 'cedar']))
+        ->assertOk()
+        ->assertSee('A1')
+        ->assertSee('B2');
+
+    $this->actingAs($user)
+        ->get(route('units.index', ['q' => 'a1']))
+        ->assertOk()
+        ->assertSee('A1')
+        ->assertDontSee('B2');
+});
+
 test('an owner can add a unit and its rent comes from the selected unit type', function () {
     [$user, $account, $property, $unitType] = unitTestContext();
 

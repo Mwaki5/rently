@@ -299,6 +299,10 @@ The deposit cannot change while a provider collection is pending, and locks once
 ### 5.10 Dashboard, admin area, public site
 
 - `DashboardController` is an invokable single-action controller. It aggregates counts, occupancy, expected versus collected rent, outstanding balances and deposits held.
+- The dashboard keeps onboarding compact: a **View setup guide** trigger opens an on-demand modal instead of showing the full checklist in the main page. The modal shows account progress, completed and available steps, links to the relevant screens, and examples for setting up a sample apartment building.
+- The guided setup order is property → unit type → units → tenant/lease → payment. For example, an owner can create **Sunrise Apartments** in Westlands, define a **Bedsitter** at Ksh 8,000/month with an optional Ksh 8,000 deposit, add units **A-01** and **A-02**, assign **Jane Wanjiku** to A-01, then record her M-Pesa payment and reference. The examples are illustrative; owners should use their actual rental details.
+- Setup completion is derived from the account's existing records. The guide links to the next available step; later steps explain which earlier records are needed. Assigning a vacant unit while adding a tenant starts the lease and issues the initial rent and deposit invoices. Recorded payments are applied to the oldest open invoices first.
+- The guide UI lives in `resources/views/dashboard.blade.php`; setup status and step destinations are assembled by `DashboardController`. `tests/Feature/DashboardTest.php` covers the trigger, rendered guide examples, progress, dashboard stats and account isolation.
 - `app/Http/Controllers/Admin/*` sits under `/admin` behind `role:super_admin` and `not-impersonating`. Impersonation stores a session marker, and `PreventImpersonation` blocks admin routes while it is active.
 - `resources/views/welcome.blade.php` is self-contained (no database queries) with a theme toggle and auth-aware calls to action.
 
@@ -327,6 +331,7 @@ The deposit cannot change while a provider collection is pending, and locks once
 
 - `<x-app-layout>`, `<x-page-header>`, `<x-stat-card>`, `<x-empty-state>`, `<x-form-modal>`.
 - Modals open with `x-on:click="$dispatch('open-modal', 'name')"`. The form uses `<x-form-modal :show="old('_modal') === 'name'">` and a hidden `<input type="hidden" name="_modal" value="name">` so a validation error reopens the same modal with the user's input.
+- Full-page same-tab navigation and standard form submissions show a blocking loading overlay so repeated clicks cannot submit or navigate again while the server responds. The shared overlay is in `layouts/app.blade.php`; delegated event handling and browser history restoration are managed in `resources/js/app.js`.
 - Required fields use `<x-input-label ... required />`, which renders the red asterisk.
 - Every colour has a `dark:` twin, and every user-facing string goes through `__()`.
 - Secondary table columns are hidden on small screens. Check 320–375 px before calling a layout done.

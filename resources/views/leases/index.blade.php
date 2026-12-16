@@ -2,7 +2,7 @@
     <div class="px-4 py-8 sm:px-6 lg:px-8">
         <div class="mx-auto max-w-7xl space-y-6">
             <x-page-header
-                :title="__('Leases & invoices')"
+                :title="__('Leases')"
                 :subtitle="__('Active and past tenancies in :account, with deposits and rent invoices.', ['account' => $account->name])"
             >
                 <a href="{{ route('tenants.index') }}" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:shadow-none dark:focus:ring-offset-gray-950">
@@ -13,29 +13,41 @@
                 </a>
             </x-page-header>
 
-            <div class="flex flex-wrap items-center gap-2">
-                @foreach ([
-                    ['label' => __('All'), 'value' => null],
-                    ['label' => __('Active'), 'value' => 'active'],
-                    ['label' => __('Ended'), 'value' => 'ended'],
-                ] as $filter)
-                    <a
-                        href="{{ route('leases.index', array_filter(['status' => $filter['value']])) }}"
-                        @class([
-                            'inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-medium transition',
-                            'bg-slate-900 text-white dark:bg-gray-100 dark:text-gray-900' => $status === $filter['value'],
-                            'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800' => $status !== $filter['value'],
-                        ])
-                    >
-                        {{ $filter['label'] }}
-                    </a>
-                @endforeach
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    @foreach ([
+                        ['label' => __('All'), 'value' => null],
+                        ['label' => __('Active'), 'value' => 'active'],
+                        ['label' => __('Ended'), 'value' => 'ended'],
+                    ] as $filter)
+                        <a
+                            href="{{ route('leases.index', array_filter(['status' => $filter['value'], 'q' => $search], fn ($value): bool => $value !== null && $value !== '')) }}"
+                            @class([
+                                'inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-medium transition',
+                                'bg-slate-900 text-white dark:bg-gray-100 dark:text-gray-900' => $status === $filter['value'],
+                                'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800' => $status !== $filter['value'],
+                            ])
+                        >
+                            {{ $filter['label'] }}
+                        </a>
+                    @endforeach
+                </div>
+
+                <x-list-search
+                    :action="route('leases.index')"
+                    :value="$search"
+                    :filters="['status' => $status]"
+                    input-id="lease-search"
+                    :placeholder="__('Tenant, unit, property or invoice')"
+                />
             </div>
 
             @if ($leases->isEmpty())
                 <x-empty-state
-                    :title="__('No leases yet')"
-                    :description="__('Assign a tenant to a vacant unit to start a lease and issue the deposit and rent invoices.')"
+                    :title="$search !== '' || $status !== null ? __('No leases match these filters') : __('No leases yet')"
+                    :description="$search !== '' || $status !== null
+                        ? __('Try another search or status filter.')
+                        : __('Assign a tenant to a vacant unit to start a lease and issue the deposit and rent invoices.')"
                 >
                     <x-slot name="icon">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
@@ -43,9 +55,15 @@
                         </svg>
                     </x-slot>
 
-                    <a href="{{ route('tenants.index') }}" class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">
-                        {{ __('Go to tenants') }}
-                    </a>
+                    @if ($search !== '' || $status !== null)
+                        <a href="{{ route('leases.index') }}" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
+                            {{ __('Clear filters') }}
+                        </a>
+                    @else
+                        <a href="{{ route('tenants.index') }}" class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">
+                            {{ __('Go to tenants') }}
+                        </a>
+                    @endif
                 </x-empty-state>
             @else
                 <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/50 dark:border-gray-800 dark:bg-gray-900 dark:shadow-none">
