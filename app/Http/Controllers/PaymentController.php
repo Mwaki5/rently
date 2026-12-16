@@ -12,6 +12,7 @@ use App\Models\Tenant;
 use App\Support\InvoiceLedger;
 use App\Support\PdfRenderer;
 use App\Support\Tenancy;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -49,12 +50,22 @@ class PaymentController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        $pendingPayments = Payment::query()
+            ->pending()
+            ->select('invoice_id')
+            ->selectRaw('SUM(amount) AS pending_amount')
+            ->groupBy('invoice_id');
+
         $tenantBalances = Invoice::query()
             ->open()
-            ->selectRaw('tenant_id, sum(total_amount - amount_paid) as outstanding')
-            ->groupBy('tenant_id')
-            ->havingRaw('sum(total_amount - amount_paid) > 0')
-            ->pluck('outstanding', 'tenant_id');
+            ->leftJoinSub($pendingPayments, 'pending_payments', function (JoinClause $join): void {
+                $join->on('pending_payments.invoice_id', '=', 'invoices.id');
+            })
+            ->select('invoices.tenant_id')
+            ->selectRaw('SUM(CASE WHEN invoices.total_amount - invoices.amount_paid - COALESCE(pending_payments.pending_amount, 0) > 0 THEN invoices.total_amount - invoices.amount_paid - COALESCE(pending_payments.pending_amount, 0) ELSE 0 END) AS outstanding')
+            ->groupBy('invoices.tenant_id')
+            ->havingRaw('SUM(CASE WHEN invoices.total_amount - invoices.amount_paid - COALESCE(pending_payments.pending_amount, 0) > 0 THEN invoices.total_amount - invoices.amount_paid - COALESCE(pending_payments.pending_amount, 0) ELSE 0 END) > 0')
+            ->pluck('outstanding', 'invoices.tenant_id');
 
         $tenants = Tenant::query()
             ->whereIn('id', $tenantBalances->keys())

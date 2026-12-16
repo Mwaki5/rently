@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\Lease;
 use App\Models\Tenant;
 use App\Models\Unit;
+use App\Models\UnitType;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -44,11 +45,19 @@ class LeaseFactory extends Factory
 
     public function forTenant(Tenant $tenant): static
     {
-        return $this->state(fn (array $attributes) => [
-            'account_id' => $tenant->account_id,
-            'tenant_id' => $tenant->id,
-            'monthly_rent' => $attributes['monthly_rent'] ?? $tenant->monthly_rent,
-        ]);
+        return $this->state(function (array $attributes) use ($tenant): array {
+            $unitTypeId = Unit::withoutGlobalScopes()
+                ->whereKey($tenant->unit_id)
+                ->value('unit_type_id');
+
+            return [
+                'account_id' => $tenant->account_id,
+                'tenant_id' => $tenant->id,
+                'monthly_rent' => UnitType::withoutGlobalScopes()
+                    ->whereKey($unitTypeId)
+                    ->value('monthly_rent') ?? 0,
+            ];
+        });
     }
 
     public function forUnit(Unit $unit): static
@@ -56,7 +65,9 @@ class LeaseFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'account_id' => $unit->account_id,
             'unit_id' => $unit->id,
-            'monthly_rent' => $attributes['monthly_rent'] ?? $unit->monthly_rent,
+            'monthly_rent' => UnitType::withoutGlobalScopes()
+                ->whereKey($unit->unit_type_id)
+                ->value('monthly_rent') ?? 0,
         ]);
     }
 

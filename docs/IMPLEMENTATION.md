@@ -8,7 +8,7 @@ exists today.
 For a beginner-friendly walkthrough of how each feature works and how to add a new
 one, see [`FEATURE_GUIDE.md`](FEATURE_GUIDE.md).
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 ---
 
@@ -254,7 +254,6 @@ gone — unit types are data now.
 | `status` | `active` / `ended` (`App\Enums\TenantStatus`) |
 | `move_in_date` | Required |
 | `move_out_date` | Nullable; set when the tenancy ends |
-| `monthly_rent` | Decimal 12,2; defaults to the unit rent |
 | `notes` | Nullable text |
 | timestamps, `deleted_at` | Records are soft-deleted |
 
@@ -265,9 +264,11 @@ enforces it inside a transaction with `lockForUpdate()`: creating/moving a tenan
 requires a vacant unit, ending or deleting an active tenant releases the unit, and
 active tenancies block deleting their unit or property.
 
-`monthly_rent` and `unit_id` on `tenants` remain a **current-state projection** of
-the active lease so the existing property/unit/tenant screens keep working. The
-lease is the historical record.
+`unit_id` and `status` on `tenants` remain current-state projections for the
+existing owner screens. Rent is stored on the lease, not the tenant. Tenant lists
+show the latest lease rent. The tenant form displays the selected unit's rent as
+read-only: unit type price when present, or the stored unit price for an untyped
+legacy unit.
 
 ### `leases`
 
@@ -425,9 +426,10 @@ Owners of inactive accounts get a validation error instead of a session.
   is posted.
 - Unit names are validated unique per property among non-deleted rows.
 - Tenant fields: `name`, `phone`, `move_in_date` required; `email`, `id_number`,
-  `next_of_kin_name`, `next_of_kin_phone`, `unit_id`, `monthly_rent` (defaults to
-  the unit rent) and `notes` optional. Identity and next-of-kin inputs accept empty
-  strings and store `null`.
+  `next_of_kin_name`, `next_of_kin_phone`, `unit_id` and `notes` optional. Rent is
+  not tenant input: it is copied to the lease from the unit type, falling back to
+  the stored unit rent for an untyped legacy unit. Identity and next-of-kin inputs
+  accept empty strings and store `null`.
 - `unit_id` validation only accepts units of the same account that are **vacant**
   or are the tenant's own current unit (so editing does not force a move).
 - Ending a tenancy sets `status = ended`, stores `move_out_date`, and marks the
@@ -528,13 +530,15 @@ property detail, units index and tenants index.
   applies it to the tenant's open invoices oldest due first, splitting into one
   receipt per invoice. It rejects amounts above the open balance (or a tenant
   with nothing to pay) before writing anything, so the owner never has to pick an
-  invoice first.
+  invoice first. The payment picker subtracts pending provider reservations from
+  each open invoice before displaying the tenant's available balance.
 - `InvoiceStatus`: `issued` (unpaid) → `partial` → `paid`. `void` is terminal.
   Overdue is derived (`due_on` in the past with a balance), never stored.
 - `PaymentStatus`: `pending` → `settled` or `failed`. Only settled, non-void
   payments count towards `amount_paid`. Receipts are only issued for settled
   payments.
-- A settled payment can be voided; the invoice is recalculated. Pending
+- A settled payment can be voided; the invoice is recalculated. A deposit payment
+  cannot be voided after its lease refund has been recorded. Pending
   collections are resolved by settling or failing them, not voiding. Payments are
   never deleted, and voided/failed rows stay visible (dimmed).
 - An invoice can only be voided while nothing has been paid and no collection is
@@ -544,8 +548,12 @@ property detail, units index and tenants index.
 
 ### Deposits and move-out settlement
 
-- The **deposit amount locks** once any deposit payment is recorded. It can still
-  be changed (or removed → invoice voided) before the first payment.
+- The **deposit amount locks** once a settled deposit payment is recorded. While a
+  provider collection is pending, the deposit cannot change or be removed; a
+  failed collection releases that temporary lock. Before any collection, the
+  amount can be changed or removed (the invoice is voided).
+- If an unpaid deposit is removed and later restored, the void invoice remains in
+  history and the lease resolves the latest non-void deposit invoice.
 - Deposit held = non-void payments on the deposit invoice. Refunds are not invoice
   payments; they are recorded on the lease.
 - Ending a tenancy/lease captures the move-out date, damages and notes. The refund
@@ -635,10 +643,9 @@ property detail, units index and tenants index.
   - Opening buttons call `x-on:click="$dispatch('open-modal', 'name')"`.
   - Each form is included with a unique `prefix` so input IDs stay unique when a
     page contains several modals.
-- The tenant form fills **Monthly rent** from the rent of the selected unit
-  (`data-rent` on each option, Alpine `syncRent`). The value is a starting point:
-  owners can overwrite it, and only an untouched auto-filled value is cleared when
-  the unit selection is removed.
+- The tenant form displays **Monthly rent** as read-only, using the selected unit's
+  type rent or its stored rent when the unit has no type. Alpine updates this value
+  when the selected unit changes; clearing the unit clears the displayed rent.
 - Validation failures reopen the submitted modal without touching the others:
   - The form partial writes a hidden `_modal` input with the modal name.
   - The modal initialises with `:show="old('_modal') === 'name'"`.
@@ -714,14 +721,18 @@ Coverage highlights:
 - Leases and billing (`tests/Feature/Leases/LeaseBillingTest.php`): deposit/first
   rent invoice issuing, per-account numbering, partial/paid transitions, overpayment
   rejection, payment voiding and invoice voiding rules, next-month invoicing,
-  ended-lease guard, deposit lock, deposit settlement with damages, damages above
-  the collected deposit, single refund, moving a tenant without a duplicate deposit,
+  ended-lease guard, deposit lock during pending and settled collections, deposit
+  invoice re-issue after removal, deposit settlement with damages, damages above
+  the collected deposit, single refund and blocked payment void after refund,
+  moving a tenant without a duplicate deposit, lease-rent display and untyped-unit
+  rent fallback,
   cross-account 404s, invoice deletion guard, PDF downloads and tenant-role denial.
 - Payment ledger (`tests/Feature/Payments/PaymentLedgerTest.php`): manual payments
   settle immediately on the `manual` channel, pending M-Pesa/bank collections only
   affect the invoice when settled, failing a collection leaves it untouched, pending
   collections reserve the balance, single settle, no receipt before settlement,
-  status/channel filters, cross-account isolation and tenant-role denial. Tenant
+  status/channel filters, cross-account isolation and tenant-role denial. The
+  tenant payment picker subtracts pending reservations. Tenant
   payments are applied oldest due first across invoices (with the balance-after
   preview on the page), and overpaying, paying a tenant with no open balance, or
   selecting another account's tenant is rejected.

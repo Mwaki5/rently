@@ -5,7 +5,16 @@
     $field = fn (string $key, mixed $default = null): mixed => $hasOldInput ? old($key, $default) : $default;
     $fieldErrors = fn (string $key): array => $hasOldInput ? $errors->get($key) : [];
     $prefix = $prefix ?? 'unit-form';
+    $unit = $unit ?? null;
+    $showPropertySelector = $showPropertySelector ?? false;
+    $properties = $properties ?? collect();
     $selectedType = (string) $field('unit_type_id', $unit?->unit_type_id ?? '');
+    $selectedProperty = (string) $field('property_id', '');
+    $propertyOptions = $properties->map(fn ($property): array => [
+        'id' => (string) $property->id,
+        'name' => $property->name,
+        'location' => collect([$property->city, $property->region])->filter()->implode(', '),
+    ])->values();
     $typeData = $unitTypes->mapWithKeys(fn ($type): array => [
         $type->id => [
             'rent' => (float) $type->monthly_rent,
@@ -22,6 +31,103 @@
 
     @if ($formKey)
         <input type="hidden" name="_modal" value="{{ $formKey }}">
+    @endif
+
+    @if ($showPropertySelector)
+        @if ($properties->isEmpty())
+            <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                {{ __('Create a property before adding units.') }}
+                <a href="{{ route('properties.index') }}" class="font-semibold underline hover:no-underline">{{ __('Go to properties') }}</a>
+            </div>
+        @else
+            <div
+                class="relative"
+                x-data="{
+                    properties: {{ \Illuminate\Support\Js::from($propertyOptions) }},
+                    selectedId: {{ \Illuminate\Support\Js::from($selectedProperty) }},
+                    search: '',
+                    open: false,
+                    activeIndex: -1,
+                    init() {
+                        this.search = this.properties.find((property) => property.id === this.selectedId)?.name ?? '';
+                    },
+                    get filteredProperties() {
+                        const query = this.search.trim().toLowerCase();
+
+                        return this.properties.filter((property) => `${property.name} ${property.location}`.toLowerCase().includes(query));
+                    },
+                    choose(property) {
+                        this.selectedId = property.id;
+                        this.search = property.name;
+                        this.open = false;
+                        this.activeIndex = -1;
+                    },
+                    moveActive(direction) {
+                        this.open = true;
+
+                        if (this.filteredProperties.length === 0) {
+                            return;
+                        }
+
+                        this.activeIndex = Math.max(0, Math.min(this.filteredProperties.length - 1, this.activeIndex + direction));
+                    },
+                    chooseActive() {
+                        if (this.filteredProperties[this.activeIndex]) {
+                            this.choose(this.filteredProperties[this.activeIndex]);
+                        }
+                    },
+                }"
+                x-on:click.outside="open = false"
+                x-on:keydown.escape.window="open = false"
+            >
+                <x-input-label :for="$prefix.'-property-search'" :value="__('Property')" required />
+                <input
+                    id="{{ $prefix }}-property-search"
+                    type="search"
+                    x-model="search"
+                    x-on:focus="open = true"
+                    x-on:input="selectedId = ''; activeIndex = -1; open = true"
+                    x-on:keydown.arrow-down.prevent="moveActive(1)"
+                    x-on:keydown.arrow-up.prevent="moveActive(-1)"
+                    x-on:keydown.enter.prevent="chooseActive()"
+                    x-bind:aria-expanded="open.toString()"
+                    aria-autocomplete="list"
+                    aria-haspopup="listbox"
+                    aria-controls="{{ $prefix }}-property-options"
+                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:focus:border-indigo-600 dark:focus:ring-indigo-600"
+                    placeholder="{{ __('Search properties') }}"
+                    autocomplete="off"
+                    required
+                >
+                <input type="hidden" name="property_id" x-model="selectedId">
+                <div
+                    id="{{ $prefix }}-property-options"
+                    x-cloak
+                    x-show="open"
+                    role="listbox"
+                    class="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+                >
+                    <template x-for="(property, index) in filteredProperties" x-bind:key="property.id">
+                        <button
+                            type="button"
+                            role="option"
+                            x-bind:aria-selected="selectedId === property.id"
+                            x-on:click="choose(property)"
+                            x-on:mouseenter="activeIndex = index"
+                            x-bind:class="activeIndex === index ? 'bg-indigo-50 dark:bg-gray-800' : ''"
+                            class="flex w-full flex-col px-4 py-2 text-left text-sm text-gray-900 hover:bg-indigo-50 dark:text-gray-100 dark:hover:bg-gray-800"
+                        >
+                            <span x-text="property.name"></span>
+                            <span x-show="property.location" x-text="property.location" class="text-xs text-slate-500 dark:text-gray-400"></span>
+                        </button>
+                    </template>
+                    <p x-show="filteredProperties.length === 0" class="px-4 py-3 text-sm text-slate-500 dark:text-gray-400">
+                        {{ __('No matching properties.') }}
+                    </p>
+                </div>
+                <x-input-error class="mt-2" :messages="$fieldErrors('property_id')" />
+            </div>
+        @endif
     @endif
 
     @if ($unitTypes->isEmpty())

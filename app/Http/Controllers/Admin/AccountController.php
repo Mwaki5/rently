@@ -45,7 +45,7 @@ class AccountController extends Controller
                     ->limit(6)
                     ->get(),
                 'tenants' => $account->tenants()
-                    ->with('unit.property')
+                    ->with(['unit.property', 'unit.unitType', 'latestLease'])
                     ->latest()
                     ->latest('id')
                     ->limit(6)

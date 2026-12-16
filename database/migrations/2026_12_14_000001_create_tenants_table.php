@@ -25,7 +25,6 @@ return new class extends Migration
             $table->string('status', 20)->default('active');
             $table->date('move_in_date');
             $table->date('move_out_date')->nullable();
-            $table->decimal('monthly_rent', 12, 2)->default(0);
             $table->text('notes')->nullable();
             $table->timestamps();
             $table->softDeletes();

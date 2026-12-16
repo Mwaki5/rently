@@ -5,6 +5,13 @@
                 :title="__('Units')"
                 :subtitle="__('Every leasable room across your properties.')"
             >
+                <button type="button" x-on:click="$dispatch('open-modal', 'unit-create')" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-950">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    {{ __('Add unit') }}
+                </button>
+
                 <a href="{{ route('properties.index') }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" />
@@ -20,7 +27,7 @@
             @if ($units->isEmpty())
                 <x-empty-state
                     :title="__('No units yet')"
-                    :description="__('Open a property and add the rooms or spaces that can be leased.')"
+                    :description="__('Add a room or space and choose which property it belongs to.')"
                 >
                     <x-slot name="icon">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
@@ -28,9 +35,9 @@
                         </svg>
                     </x-slot>
 
-                    <a href="{{ route('properties.index') }}" class="inline-flex items-center rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">
-                        {{ __('Go to properties') }}
-                    </a>
+                    <button type="button" x-on:click="$dispatch('open-modal', 'unit-create')" class="inline-flex items-center rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">
+                        {{ __('Add unit') }}
+                    </button>
                 </x-empty-state>
             @else
                 <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/50 dark:border-gray-800 dark:bg-gray-900 dark:shadow-none">
@@ -104,6 +111,25 @@
             @endif
         </div>
     </div>
+
+    <x-form-modal
+        name="unit-create"
+        :title="__('Add unit')"
+        :subtitle="__('Choose a property, then add a leasable room or space.')"
+        :show="old('_modal') === 'unit-create'"
+    >
+        @include('units.partials.form', [
+            'action' => route('units.store'),
+            'method' => 'POST',
+            'submitLabel' => __('Add unit'),
+            'unit' => null,
+            'modal' => 'unit-create',
+            'prefix' => 'unit-create',
+            'properties' => $properties,
+            'showPropertySelector' => true,
+            'unitTypes' => $unitTypes,
+        ])
+    </x-form-modal>
 
     @foreach ($units as $unit)
         <x-form-modal

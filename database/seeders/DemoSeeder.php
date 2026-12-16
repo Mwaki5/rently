@@ -117,7 +117,6 @@ class DemoSeeder extends Seeder
                 'next_of_kin_phone' => '+254733555666',
                 'unit_id' => $a2->id,
                 'move_in_date' => now()->subMonths(8)->toDateString(),
-                'monthly_rent' => 48000,
                 'deposit_amount' => 48000,
                 'lease_ends_on' => now()->addMonths(4)->toDateString(),
                 'notes' => 'Pays by M-Pesa on the fifth of each month.',
@@ -158,7 +157,6 @@ class DemoSeeder extends Seeder
                 'email' => 'peter@example.test',
                 'unit_id' => $b1->id,
                 'move_in_date' => now()->subYears(2)->toDateString(),
-                'monthly_rent' => 110000,
                 'deposit_amount' => 110000,
                 'notes' => 'Moved out after a job transfer to Mombasa.',
             ]);

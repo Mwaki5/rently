@@ -3,6 +3,7 @@
 use App\Enums\InvoiceStatus;
 use App\Enums\InvoiceType;
 use App\Enums\LeaseStatus;
+use App\Enums\PaymentChannel;
 use App\Enums\PaymentMethod;
 use App\Enums\TenantStatus;
 use App\Enums\UnitStatus;
@@ -13,7 +14,10 @@ use App\Models\Payment;
 use App\Models\Property;
 use App\Models\Tenant;
 use App\Models\Unit;
+use App\Models\UnitType;
 use App\Models\User;
+use App\Support\InvoiceLedger;
+use App\Support\Tenancy;
 
 /**
  * @return array{0: User, 1: Account, 2: Property, 3: Unit}
@@ -23,10 +27,12 @@ function leaseBillingContext(): array
     $account = Account::factory()->create();
     $user = User::factory()->for($account)->create();
     $property = Property::factory()->for($account)->create();
-    $unit = Unit::factory()->forProperty($property)->create([
+    $unitType = UnitType::factory()->forAccount($account)->create([
+        'monthly_rent' => 30000,
+    ]);
+    $unit = Unit::factory()->ofType($unitType)->forProperty($property)->create([
         'name' => 'A1',
         'status' => UnitStatus::Vacant,
-        'monthly_rent' => 30000,
     ]);
 
     return [$user, $account, $property, $unit];
@@ -44,7 +50,6 @@ function leaseUnit(User $user, Unit $unit, array $overrides = []): Lease
         'phone' => '0712345678',
         'unit_id' => $unit->id,
         'move_in_date' => '2026-01-15',
-        'monthly_rent' => 30000,
         ...$overrides,
     ])->assertSessionHasNoErrors();
 
@@ -210,6 +215,25 @@ test('the next rent invoice covers the month after the last one', function () {
         ->and($secondInvoice->number)->toBe('INV-0002');
 });
 
+test('tenant lists show the rent recorded on the lease', function () {
+    [$user, $account, $property, $unit] = leaseBillingContext();
+
+    $lease = leaseUnit($user, $unit);
+
+    $this->actingAs($user)
+        ->patch(route('leases.update', $lease), [
+            'monthly_rent' => 36000,
+            'deposit_amount' => 0,
+        ])
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($user)
+        ->get(route('tenants.index'))
+        ->assertOk()
+        ->assertSee('Ksh 36,000')
+        ->assertDontSee('Ksh 30,000');
+});
+
 test('rent invoices cannot be issued for an ended lease', function () {
     [$user, $account, $property, $unit] = leaseBillingContext();
 
@@ -301,6 +325,8 @@ test('a deposit refund can only be recorded once', function () {
         'method' => PaymentMethod::Mpesa->value,
     ]);
 
+    $payment = $depositInvoice->payments()->firstOrFail();
+
     $this->actingAs($user)->patch(route('leases.end', $lease), [
         'move_out_date' => now()->toDateString(),
     ]);
@@ -311,6 +337,11 @@ test('a deposit refund can only be recorded once', function () {
             'refund_method' => PaymentMethod::BankTransfer->value,
         ])
         ->assertRedirect(route('leases.show', $lease));
+
+    $this->actingAs($user)
+        ->from(route('leases.show', $lease))
+        ->patch(route('payments.void', $payment), ['reason' => 'Incorrect deposit payment'])
+        ->assertSessionHasErrors('payment');
 
     $this->actingAs($user)
         ->patch(route('leases.refund', $lease), [
@@ -361,10 +392,12 @@ test('moving a tenant to another unit keeps the deposit and its invoice', functi
     $lease = leaseUnit($user, $unit, ['deposit_amount' => 50000]);
     $depositInvoice = $lease->depositInvoice()->firstOrFail();
 
-    $secondUnit = Unit::factory()->forProperty($property)->create([
+    $secondUnitType = UnitType::factory()->forAccount($account)->create([
+        'monthly_rent' => 40000,
+    ]);
+    $secondUnit = Unit::factory()->ofType($secondUnitType)->forProperty($property)->create([
         'name' => 'B2',
         'status' => UnitStatus::Vacant,
-        'monthly_rent' => 40000,
     ]);
 
     $this->actingAs($user)
@@ -373,7 +406,7 @@ test('moving a tenant to another unit keeps the deposit and its invoice', functi
             'phone' => '0712345678',
             'unit_id' => $secondUnit->id,
             'move_in_date' => '2026-01-15',
-            'monthly_rent' => 40000,
+            'monthly_rent' => 99999,
         ])
         ->assertSessionHasNoErrors();
 
@@ -401,6 +434,63 @@ test('removing the deposit before payment voids the deposit invoice', function (
 
     expect($lease->refresh()->deposit_amount)->toBe('0.00')
         ->and($depositInvoice->refresh()->status)->toBe(InvoiceStatus::Void);
+});
+
+test('restoring a removed deposit uses the current non-void invoice', function () {
+    [$user, $account, $property, $unit] = leaseBillingContext();
+
+    $lease = leaseUnit($user, $unit, ['deposit_amount' => 50000]);
+    $oldDepositInvoice = $lease->depositInvoice()->firstOrFail();
+
+    $this->actingAs($user)->patch(route('leases.update', $lease), [
+        'monthly_rent' => 30000,
+        'deposit_amount' => 0,
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($user)->patch(route('leases.update', $lease), [
+        'monthly_rent' => 30000,
+        'deposit_amount' => 60000,
+    ])->assertSessionHasNoErrors();
+
+    $currentDepositInvoice = $lease->fresh()->depositInvoice;
+
+    expect($oldDepositInvoice->refresh()->status)->toBe(InvoiceStatus::Void)
+        ->and($currentDepositInvoice)->not->toBeNull()
+        ->and($currentDepositInvoice->id)->not->toBe($oldDepositInvoice->id)
+        ->and($currentDepositInvoice->status)->toBe(InvoiceStatus::Issued)
+        ->and((float) $currentDepositInvoice->total_amount)->toBe(60000.0)
+        ->and($lease->depositInvoice()->count())->toBe(1);
+});
+
+test('a deposit cannot change while a collection is pending', function () {
+    [$user, $account, $property, $unit] = leaseBillingContext();
+
+    $lease = leaseUnit($user, $unit, ['deposit_amount' => 50000]);
+    $depositInvoice = $lease->depositInvoice()->firstOrFail();
+
+    app(Tenancy::class)->runFor($account, fn () => app(InvoiceLedger::class)->createPending(
+        $depositInvoice,
+        [
+            'amount' => 10000,
+            'paid_on' => '2026-01-15',
+            'method' => PaymentMethod::Mpesa->value,
+        ],
+        PaymentChannel::Mpesa,
+        'daraja',
+        'DEPOSIT-PENDING-1',
+    ));
+
+    $this->actingAs($user)
+        ->from(route('leases.show', $lease))
+        ->patch(route('leases.update', $lease), [
+            'monthly_rent' => 30000,
+            'deposit_amount' => 0,
+        ])
+        ->assertSessionHasErrors('deposit_amount');
+
+    expect($lease->refresh()->deposit_amount)->toBe('50000.00')
+        ->and($depositInvoice->refresh()->status)->toBe(InvoiceStatus::Issued)
+        ->and($depositInvoice->payments()->pending()->exists())->toBeTrue();
 });
 
 test('leases and invoices from another account are not found', function () {

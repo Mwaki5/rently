@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\InvoiceStatus;
 use App\Enums\InvoiceType;
 use App\Enums\LeaseStatus;
 use App\Enums\PaymentMethod;
@@ -64,7 +65,11 @@ class Lease extends Model
 
     public function depositInvoice(): HasOne
     {
-        return $this->hasOne(Invoice::class)->where('type', InvoiceType::Deposit->value);
+        return $this->hasOne(Invoice::class)->ofMany(['id' => 'MAX'], function (Builder $query): void {
+            $query
+                ->where('type', InvoiceType::Deposit->value)
+                ->where('status', '!=', InvoiceStatus::Void->value);
+        });
     }
 
     public function rentInvoices(): HasMany

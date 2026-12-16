@@ -31,10 +31,9 @@ class TenantLifecycle
             }
 
             $tenant = $account->tenants()->create([
-                ...Arr::except($attributes, ['deposit_amount', 'lease_ends_on']),
+                ...Arr::except($attributes, ['deposit_amount', 'lease_ends_on', 'monthly_rent']),
                 'unit_id' => $unit?->id,
                 'status' => TenantStatus::Active,
-                'monthly_rent' => $attributes['monthly_rent'] ?? $unit?->monthly_rent ?? 0,
             ]);
 
             if ($unit !== null) {
@@ -82,9 +81,8 @@ class TenantLifecycle
             }
 
             $tenant->fill([
-                ...Arr::except($attributes, ['deposit_amount', 'lease_ends_on']),
+                ...Arr::except($attributes, ['deposit_amount', 'lease_ends_on', 'monthly_rent']),
                 'unit_id' => $unit?->id,
-                'monthly_rent' => $attributes['monthly_rent'] ?? $tenant->monthly_rent,
             ]);
 
             $tenant->save();
@@ -96,7 +94,7 @@ class TenantLifecycle
             if ($lease !== null) {
                 $lease->update([
                     'unit_id' => $unit->id,
-                    'monthly_rent' => $tenant->monthly_rent,
+                    'monthly_rent' => $unit->unitType?->monthly_rent ?? $unit->monthly_rent,
                 ]);
             } elseif ($unit !== null && ($unit->id !== $previousUnitId || ! $tenant->isActive())) {
                 $tenant->update([
@@ -183,7 +181,7 @@ class TenantLifecycle
             'status' => LeaseStatus::Active,
             'starts_on' => $tenant->move_in_date,
             'ends_on' => $attributes['lease_ends_on'] ?? null,
-            'monthly_rent' => $tenant->monthly_rent,
+            'monthly_rent' => $unit->unitType?->monthly_rent ?? $unit->monthly_rent,
             'deposit_amount' => $attributes['deposit_amount'] ?? 0,
         ]);
     }

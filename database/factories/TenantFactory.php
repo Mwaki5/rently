@@ -33,7 +33,6 @@ class TenantFactory extends Factory
             'status' => TenantStatus::Active,
             'move_in_date' => fake()->dateTimeBetween('-2 years', 'now'),
             'move_out_date' => null,
-            'monthly_rent' => fake()->randomFloat(2, 5000, 150000),
             'notes' => fake()->optional()->sentence(),
         ];
     }
@@ -50,7 +49,6 @@ class TenantFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'account_id' => $unit->account_id,
             'unit_id' => $unit->id,
-            'monthly_rent' => $unit->monthly_rent,
         ]);
     }
 

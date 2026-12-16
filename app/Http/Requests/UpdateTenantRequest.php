@@ -96,7 +96,6 @@ class UpdateTenantRequest extends FormRequest
             ],
             'move_in_date' => ['required', 'date'],
             'lease_ends_on' => ['nullable', 'date', 'after_or_equal:move_in_date'],
-            'monthly_rent' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
             'deposit_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
             'notes' => ['nullable', 'string', 'max:5000'],
         ];

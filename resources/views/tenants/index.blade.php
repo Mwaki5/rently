@@ -72,7 +72,7 @@
                                         </td>
 
                                         <td class="whitespace-nowrap px-3 py-4 text-sm font-medium text-gray-900 sm:px-6 dark:text-gray-100">
-                                            <x-money :amount="$tenant->monthly_rent" :currency="$account->currency" :precision="0" />
+                                            <x-money :amount="$tenant->latestLease?->monthly_rent ?? $tenant->unit?->monthly_rent ?? 0" :currency="$account->currency" :precision="0" />
                                         </td>
 
                                         <td class="hidden whitespace-nowrap px-3 py-4 text-sm text-slate-600 sm:px-6 lg:table-cell dark:text-gray-300">

@@ -135,7 +135,7 @@ Route model binding runs a scoped query, so the row is invisible, Laravel throws
 - One login form accepts **email or phone**; `LoginRequest` normalises the identifier through `App\Support\PhoneNumber`.
 - `EnsureUserHasRole` sends a signed-in user who reaches the wrong area back to `User::homeRouteName()` instead of showing a dead end.
 - `EnsureAccountIsActive` blocks suspended accounts.
-- Registration creates an `Account` in a pending state; a super-admin approves it.
+- Registration creates an active `Account`, so the owner can start immediately. Super-admins can later suspend or reactivate it; manual approval at signup is deferred.
 
 ### 5.2 Properties
 
@@ -195,14 +195,14 @@ This is the first place where one click performs several writes, so the logic li
 
 ```
 lock the chosen unit → check it is vacant and has no active tenant/lease
-→ create the Tenant (status active, rent defaults to the unit rent)
+→ create the Tenant (status active)
 → mark the unit occupied
-→ create the Lease (starts_on = move_in_date)
+→ create the Lease (rent comes from the unit type, falling back to the stored unit rent; starts_on = move_in_date)
 → issue the deposit invoice (when deposit > 0)
 → issue the first month rent invoice
 ```
 
-`end()` reverses it: release the unit, set the tenant to `ended` with a `move_out_date`, close the lease, record damages and compute the refund. `update()` is the delicate one — changing the unit or rent must keep the tenant row, the unit status and the active lease in agreement. `Tenant.unit_id`, `Tenant.status` and `Tenant.monthly_rent` are a **current-state projection** of the lease, not the source of truth.
+`end()` reverses it: release the unit, set the tenant to `ended` with a `move_out_date`, close the lease, record damages and compute the refund. `update()` is the delicate one — changing the unit must keep the tenant row, the unit status and the active lease in agreement. `Tenant.unit_id` and `Tenant.status` are current-state projections; the lease stores the agreed rent and its history. Rent is not stored on the tenant record. Tenant lists show the latest lease rent, and the tenant form displays the selected unit's rent as read-only (using its type price, or the stored unit price for an untyped legacy unit).
 
 `delete()` refuses once invoices exist, because financial records outlive people records.
 
@@ -216,10 +216,10 @@ lock the chosen unit → check it is vacant and has no active tenant/lease
 
 | Method | When it runs | Behaviour |
 |---|---|---|
-| `issueDeposit($lease)` | Tenant created, deposit changed | Idempotent; voids the invoice if the deposit becomes 0 |
+| `issueDeposit($lease)` | Tenant created, deposit changed | Keeps one current non-void deposit invoice; void invoices remain in history. Deposit terms cannot change while a collection is pending or after money is recorded |
 | `issueFirstMonthRent($lease)` | Tenant created | Full month, due on move-in |
 | `issueNextRent($lease)` | Owner clicks "Issue next rent" | Latest `period_start` + 1 month; refuses duplicates and ended leases |
-| `syncDepositInvoice($lease)` | Lease terms edited | Refuses to change a deposit that already has money |
+| `syncDepositInvoice($lease)` | Lease terms edited | Refuses changes while a collection is pending or after settled money has been recorded |
 
 Numbering is per account and produced under an account row lock:
 
@@ -243,20 +243,23 @@ $invoice->status->isOpen() && $invoice->due_on->isBefore(today()) && $invoice->b
 
 Voiding is only allowed while `amount_paid = 0` **and** there are no pending collections — a voided invoice that once held money would leave an unexplained gap in the ledger. PDFs are produced by `PdfRenderer` (dompdf) from the same data the screen shows.
 
+After a refund is recorded, a settled deposit payment can no longer be voided, because that would make the recorded refund exceed the deposit held.
+
 ### 5.8 Payments
 
 **Files:** `PaymentController`, `StorePaymentRequest`, `StoreTenantPaymentRequest`, `VoidPaymentRequest`, `PaymentPolicy`, `Payment`, **`app/Support/InvoiceLedger.php`**, `views/payments/index`, the payment modal in `invoices/show`, `views/pdf/receipt`.
 
 The owner's happy path is: **pick a tenant → enter the amount → see the maths → confirm.**
 
-1. `PaymentController@index` builds the picker from open balances:
+1. `PaymentController@index` builds the picker from open invoice balances less pending collections, so the displayed amount matches the ledger's available balance:
 
    ```php
-   Invoice::query()->open()
-       ->selectRaw('tenant_id, sum(total_amount - amount_paid) as outstanding')
-       ->groupBy('tenant_id')
-       ->havingRaw('sum(total_amount - amount_paid) > 0')
-       ->pluck('outstanding', 'tenant_id');
+   $pendingPayments = Payment::query()->pending()
+       ->select('invoice_id')
+       ->selectRaw('SUM(amount) AS pending_amount')
+       ->groupBy('invoice_id');
+
+   // Join those reservations to open invoices before grouping by tenant.
    ```
 
 2. The modal pre-fills the amount, and Alpine shows **Outstanding** and **After this payment** live.
@@ -278,7 +281,7 @@ The ledger is also the seam for future M-Pesa and bank collection:
 | `voidPayment` | Never deletes — sets `voided_at`, then recalculates |
 | `recalculate` | Single source of truth for `amount_paid` and `status` |
 
-Only **settled, non-void** payments count. Pending ones merely *reserve* the balance so the same money cannot be claimed twice. Provider callbacks arrive without a session, so wrap them:
+Only **settled, non-void** payments count. Pending ones merely *reserve* the balance so the same money cannot be claimed twice. The tenant picker subtracts those reservations too. Provider callbacks arrive without a session, so wrap them:
 
 ```php
 app(Tenancy::class)->runFor($account, fn () => $ledger->settle($payment, $reference, $payload));
@@ -288,7 +291,9 @@ app(Tenancy::class)->runFor($account, fn () => $ledger->settle($payment, $refere
 
 **Files:** `DepositSettlement`, `RecordRefundRequest`, `EndLeaseRequest`, `EndTenantRequest`.
 
-The rule in one line: **refund = max(deposit actually collected − damages, 0)**. Damages beyond the deposit are exposed as `uncoveredDamages()` rather than turned into a debt. The deposit locks once the first payment lands, and `hasRefundBeenPaid()` prevents paying a refund twice.
+The rule in one line: **refund = max(deposit actually collected − damages, 0)**. Damages beyond the deposit are exposed as `uncoveredDamages()` rather than turned into a debt. The deposit cannot change while a collection is pending and locks once money settles. `hasRefundBeenPaid()` prevents paying a refund twice.
+
+The deposit cannot change while a provider collection is pending, and locks once the first payment settles. A failed collection releases that temporary lock. Removing an unpaid deposit voids its invoice but keeps it in history; restoring the deposit creates a new current invoice, and the lease resolves the latest non-void deposit invoice.
 
 ### 5.10 Dashboard, admin area, public site
 
@@ -378,7 +383,7 @@ Steps 1–8 are the same checklist as [`IMPLEMENTATION.md` §10](IMPLEMENTATION.
 | Lazy-loading violation in tests | `preventLazyLoading()` is on | Add `->with([...])` in the controller |
 | "column reference `status` is ambiguous" | `HasManyThrough` join and an unqualified scope | `$query->qualifyColumn('status')` |
 | Duplicate invoice or receipt numbers | Number generated without a lock | `Account::lockForUpdate()` before `max('serial')` |
-| Payment exceeds the balance | You used `balance()` instead of the pending-aware balance | Let `InvoiceLedger` validate |
+| Payment exceeds the balance | You used `balance()` instead of the pending-aware balance | Let `InvoiceLedger` validate and subtract pending reservations in displayed balances |
 | Modal does not reopen on error | Missing `_modal` input or `:show` binding | Follow the `x-form-modal` usage exactly |
 | Another account's data appears | Raw ID with `Model::query()` | Query through `$account->relation()` or use route binding |
 | Stale UI after a Blade change | Compiled views | `php artisan view:cache` (or `view:clear`) |

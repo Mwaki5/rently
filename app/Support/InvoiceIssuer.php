@@ -105,6 +105,14 @@ class InvoiceIssuer
 
             $deposit = round((float) $lease->deposit_amount, 2);
 
+            if ($invoice !== null
+                && round((float) $invoice->total_amount, 2) !== $deposit
+                && $invoice->payments()->pending()->exists()) {
+                throw ValidationException::withMessages([
+                    'deposit_amount' => 'The deposit cannot change while a payment is awaiting confirmation.',
+                ]);
+            }
+
             if ($deposit <= 0) {
                 if ($invoice === null) {
                     return null;

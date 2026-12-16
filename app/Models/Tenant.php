@@ -27,7 +27,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'status',
     'move_in_date',
     'move_out_date',
-    'monthly_rent',
     'notes',
 ])]
 class Tenant extends Model
@@ -59,6 +58,11 @@ class Tenant extends Model
         return $this->hasOne(Lease::class)->active();
     }
 
+    public function latestLease(): HasOne
+    {
+        return $this->hasOne(Lease::class)->latestOfMany();
+    }
+
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
@@ -88,7 +92,6 @@ class Tenant extends Model
             'status' => TenantStatus::class,
             'move_in_date' => 'date',
             'move_out_date' => 'date',
-            'monthly_rent' => 'decimal:2',
         ];
     }
 }

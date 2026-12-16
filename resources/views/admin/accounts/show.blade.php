@@ -130,7 +130,7 @@
                                     </div>
 
                                     <div class="flex shrink-0 items-center gap-3">
-                                        <x-money :amount="$tenant->monthly_rent" :currency="$account->currency" :precision="0" class="text-sm text-gray-900 dark:text-gray-100" />
+                                        <x-money :amount="$tenant->latestLease?->monthly_rent ?? $tenant->unit?->monthly_rent ?? 0" :currency="$account->currency" :precision="0" class="text-sm text-gray-900 dark:text-gray-100" />
                                         <x-tenant-status-badge :status="$tenant->status" />
                                     </div>
                                 </li>

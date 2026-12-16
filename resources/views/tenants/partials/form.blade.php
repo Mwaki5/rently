@@ -5,6 +5,7 @@
     $fieldErrors = fn (string $key): array => $hasOldInput ? $errors->get($key) : [];
     $prefix = $prefix ?? 'tenant-form';
     $tenant = $tenant ?? null;
+    $selectedUnit = $units->firstWhere('id', $field('unit_id', $tenant?->unit_id ?? ''));
 @endphp
 
 <form
@@ -12,22 +13,13 @@
     action="{{ $action }}"
     class="space-y-6"
     x-data="{
-        autoFilledRent: null,
         autoFilledDeposit: null,
-        syncRent(event) {
+        syncUnit(event) {
             const option = event.target.selectedOptions[0];
             const rent = option?.dataset.rent;
             const deposit = option?.dataset.deposit;
 
-            if (rent !== undefined) {
-                this.$refs.monthlyRent.value = rent;
-                this.autoFilledRent = rent;
-            } else if (this.autoFilledRent !== null && this.$refs.monthlyRent.value === this.autoFilledRent) {
-                this.$refs.monthlyRent.value = '';
-                this.autoFilledRent = null;
-            } else {
-                this.autoFilledRent = null;
-            }
+            this.$refs.monthlyRent.value = rent ?? '';
 
             if (deposit !== undefined && deposit !== '') {
                 this.$refs.depositAmount.value = deposit;
@@ -93,13 +85,13 @@
 
         <div>
             <x-input-label :for="$prefix.'-unit-id'" :value="__('Unit')" />
-            <x-select-input :id="$prefix.'-unit-id'" name="unit_id" class="mt-1 block w-full" x-on:change="syncRent($event)">
+            <x-select-input :id="$prefix.'-unit-id'" name="unit_id" class="mt-1 block w-full" x-on:change="syncUnit($event)">
                 <option value="">{{ __('No unit assigned') }}</option>
 
                 @foreach ($units->groupBy(fn ($unit): string => $unit->property->name) as $propertyName => $propertyUnits)
                     <optgroup label="{{ $propertyName }}">
                         @foreach ($propertyUnits as $unit)
-                            <option value="{{ $unit->id }}" data-rent="{{ $unit->monthly_rent }}" data-deposit="{{ $unit->unitType?->deposit_amount }}" @selected((string) $field('unit_id', $tenant?->unit_id ?? '') === (string) $unit->id)>
+                            <option value="{{ $unit->id }}" data-rent="{{ $unit->unitType?->monthly_rent ?? $unit->monthly_rent }}" data-deposit="{{ $unit->unitType?->deposit_amount }}" @selected((string) $field('unit_id', $tenant?->unit_id ?? '') === (string) $unit->id)>
                                 {{ $unit->name }} — {{ $unit->unitType?->name ?? __('No type') }}
                             </option>
                         @endforeach
@@ -111,9 +103,8 @@
 
         <div>
             <x-input-label :for="$prefix.'-monthly-rent'" :value="__('Monthly rent (:currency)', ['currency' => $account->currency])" />
-            <x-text-input :id="$prefix.'-monthly-rent'" name="monthly_rent" type="number" min="0" step="0.01" class="mt-1 block w-full" :value="$field('monthly_rent', $tenant?->monthly_rent ?? '')" placeholder="{{ __('Defaults to the unit rent') }}" x-ref="monthlyRent" />
-            <p class="mt-1 text-xs text-slate-500 dark:text-gray-400">{{ __('Fills in from the selected unit. You can adjust it.') }}</p>
-            <x-input-error class="mt-2" :messages="$fieldErrors('monthly_rent')" />
+            <x-text-input :id="$prefix.'-monthly-rent'" type="number" class="mt-1 block w-full" :value="$selectedUnit?->unitType?->monthly_rent ?? $selectedUnit?->monthly_rent ?? ''" readonly x-ref="monthlyRent" />
+            <p class="mt-1 text-xs text-slate-500 dark:text-gray-400">{{ __('Automatically set from the selected unit rent.') }}</p>
         </div>
 
         <div>

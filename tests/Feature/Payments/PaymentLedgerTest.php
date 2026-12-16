@@ -34,7 +34,6 @@ function paymentLedgerContext(): array
     $tenant = Tenant::factory()->for($account)->create([
         'unit_id' => $unit->id,
         'status' => TenantStatus::Active,
-        'monthly_rent' => 30000,
     ]);
     $lease = Lease::factory()->forTenant($tenant)->forUnit($unit)->create([
         'monthly_rent' => 30000,
@@ -328,6 +327,24 @@ test('the payments page shows the tenant picker with open balances', function ()
         ->assertSee('Record payment')
         ->assertSee($lease->tenant->name)
         ->assertSee('outstanding');
+});
+
+test('the tenant payment picker subtracts pending collections from its outstanding balance', function () {
+    [$user, $account, $lease, $invoice] = paymentLedgerContext();
+
+    app(Tenancy::class)->runFor($account, fn (): Payment => app(InvoiceLedger::class)->createPending(
+        $invoice,
+        paymentLedgerAttributes(['amount' => 10000]),
+        PaymentChannel::Mpesa,
+        'daraja',
+        'PICKER-PENDING-1',
+    ));
+
+    $this->actingAs($user)
+        ->get(route('payments.index'))
+        ->assertOk()
+        ->assertSee('Ksh 20,000 outstanding')
+        ->assertDontSee('Ksh 30,000 outstanding');
 });
 
 test('the payments ledger filters by status and channel', function () {

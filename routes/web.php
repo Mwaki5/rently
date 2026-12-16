@@ -26,6 +26,7 @@ Route::middleware(['auth', 'verified', 'role:owner', 'account.active'])->group(f
     Route::resource('properties', PropertyController::class);
 
     Route::get('units', [UnitController::class, 'index'])->name('units.index');
+    Route::post('units', [UnitController::class, 'storeFromIndex'])->name('units.store');
 
     Route::resource('properties.units', UnitController::class)
         ->scoped()

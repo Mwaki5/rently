@@ -3,10 +3,13 @@
 use App\Enums\TenantStatus;
 use App\Enums\UnitStatus;
 use App\Models\Account;
+use App\Models\Lease;
 use App\Models\Property;
 use App\Models\Tenant;
 use App\Models\Unit;
+use App\Models\UnitType;
 use App\Models\User;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * @return array{0: User, 1: Account, 2: Property, 3: Unit}
@@ -16,10 +19,12 @@ function tenantTestContext(): array
     $account = Account::factory()->create();
     $user = User::factory()->for($account)->create();
     $property = Property::factory()->for($account)->create();
-    $unit = Unit::factory()->forProperty($property)->create([
+    $unitType = UnitType::factory()->forAccount($account)->create([
+        'monthly_rent' => 30000,
+    ]);
+    $unit = Unit::factory()->ofType($unitType)->forProperty($property)->create([
         'name' => 'A1',
         'status' => UnitStatus::Vacant,
-        'monthly_rent' => 30000,
     ]);
 
     return [$user, $account, $property, $unit];
@@ -62,6 +67,7 @@ test('an owner can add a tenant and occupy a vacant unit', function () {
     ]);
 
     $tenant = Tenant::sole();
+    $lease = Lease::sole();
 
     $response->assertRedirect(route('tenants.index'));
 
@@ -74,12 +80,14 @@ test('an owner can add a tenant and occupy a vacant unit', function () {
         ->and($tenant->next_of_kin_phone)->toBe('+254733555666')
         ->and($tenant->unit_id)->toBe($unit->id)
         ->and($tenant->status)->toBe(TenantStatus::Active)
-        ->and($tenant->monthly_rent)->toBe('48000.00')
+        ->and($lease->monthly_rent)->toBe('30000.00')
         ->and($tenant->notes)->toBe('Pays by M-Pesa.')
         ->and($unit->refresh()->status)->toBe(UnitStatus::Occupied);
+
+    expect(Schema::hasColumn('tenants', 'monthly_rent'))->toBeFalse();
 });
 
-test('a tenant inherits the unit rent when no rent is entered', function () {
+test('a tenant lease uses the assigned unit type rent when no override is provided', function () {
     [$user, $account, $property, $unit] = tenantTestContext();
 
     $this->actingAs($user)->post(route('tenants.store'), [
@@ -89,7 +97,24 @@ test('a tenant inherits the unit rent when no rent is entered', function () {
         'move_in_date' => '2026-01-15',
     ])->assertSessionHasNoErrors();
 
-    expect(Tenant::sole()->monthly_rent)->toBe('30000.00');
+    expect(Lease::sole()->monthly_rent)->toBe('30000.00');
+});
+
+test('a tenant lease falls back to the stored unit rent when the unit has no type', function () {
+    [$user, $account, $property, $unit] = tenantTestContext();
+    $unit->update([
+        'unit_type_id' => null,
+        'monthly_rent' => 27000,
+    ]);
+
+    $this->actingAs($user)->post(route('tenants.store'), [
+        'name' => 'Amina Hassan',
+        'phone' => '0712345678',
+        'unit_id' => $unit->id,
+        'move_in_date' => '2026-01-15',
+    ])->assertSessionHasNoErrors();
+
+    expect(Lease::sole()->monthly_rent)->toBe('27000.00');
 });
 
 test('a tenant can be recorded without optional identity fields', function () {
@@ -103,7 +128,6 @@ test('a tenant can be recorded without optional identity fields', function () {
         'next_of_kin_phone' => '  ',
         'unit_id' => '',
         'move_in_date' => '2026-01-15',
-        'monthly_rent' => 20000,
     ])->assertSessionHasNoErrors();
 
     $tenant = Tenant::sole();
@@ -173,10 +197,12 @@ test('a unit can only have one active tenant', function () {
 test('an owner can update a tenant and move them to another unit', function () {
     [$user, $account, $property, $firstUnit] = tenantTestContext();
 
-    $secondUnit = Unit::factory()->forProperty($property)->create([
+    $secondUnitType = UnitType::factory()->forAccount($account)->create([
+        'monthly_rent' => 40000,
+    ]);
+    $secondUnit = Unit::factory()->ofType($secondUnitType)->forProperty($property)->create([
         'name' => 'A2',
         'status' => UnitStatus::Vacant,
-        'monthly_rent' => 40000,
     ]);
 
     $tenant = Tenant::factory()->forUnit($firstUnit)->create(['name' => 'Grace Mwangi']);
@@ -201,6 +227,7 @@ test('an owner can update a tenant and move them to another unit', function () {
         ->and($tenant->next_of_kin_name)->toBe('Mary Wambui')
         ->and($tenant->next_of_kin_phone)->toBe('+254733111222')
         ->and($tenant->unit_id)->toBe($secondUnit->id)
+        ->and($tenant->activeLease->monthly_rent)->toBe('40000.00')
         ->and($firstUnit->refresh()->status)->toBe(UnitStatus::Vacant)
         ->and($secondUnit->refresh()->status)->toBe(UnitStatus::Occupied);
 });
@@ -304,15 +331,17 @@ test('the tenant create and edit pages render the shared form', function () {
         ->assertOk()
         ->assertSee('Add tenant')
         ->assertSee($unit->name)
-        ->assertSee('data-rent="'.$unit->monthly_rent.'"', false)
-        ->assertSee('x-ref="monthlyRent"', false);
+        ->assertSee('data-rent="'.$unit->unitType->monthly_rent.'"', false)
+        ->assertSee('x-ref="monthlyRent"', false)
+        ->assertSee('readonly', false)
+        ->assertDontSee('name="monthly_rent"', false);
 
     $this->actingAs($user)
         ->get(route('tenants.edit', $tenant))
         ->assertOk()
         ->assertSee('Edit tenant')
         ->assertSee('Grace Mwangi')
-        ->assertSee('data-rent="'.$unit->monthly_rent.'"', false);
+        ->assertSee('data-rent="'.$unit->unitType->monthly_rent.'"', false);
 });
 
 test('a tenant user cannot manage tenants', function () {

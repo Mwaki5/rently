@@ -31,7 +31,7 @@ class TenantController extends Controller
         $account = $tenancy->requireAccount();
 
         $tenants = $account->tenants()
-            ->with(['unit.property', 'activeLease.depositInvoice'])
+            ->with(['unit.property', 'unit.unitType', 'activeLease.depositInvoice', 'latestLease'])
             ->orderBy('status')
             ->orderBy('name')
             ->paginate(15);
@@ -97,7 +97,7 @@ class TenantController extends Controller
         Gate::authorize('update', $tenant);
 
         $account = $tenancy->requireAccount();
-        $tenant->load('activeLease');
+        $tenant->load(['activeLease', 'unit.unitType']);
 
         return view('tenants.edit', [
             'account' => $account,

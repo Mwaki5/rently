@@ -3,10 +3,12 @@
 namespace App\Support;
 
 use App\Enums\InvoiceStatus;
+use App\Enums\InvoiceType;
 use App\Enums\PaymentChannel;
 use App\Enums\PaymentStatus;
 use App\Models\Account;
 use App\Models\Invoice;
+use App\Models\Lease;
 use App\Models\Payment;
 use App\Models\Tenant;
 use Illuminate\Support\Facades\DB;
@@ -272,12 +274,24 @@ class InvoiceLedger
                 ]);
             }
 
+            $invoice = Invoice::query()->lockForUpdate()->findOrFail($payment->invoice_id);
+
+            if ($invoice->type === InvoiceType::Deposit) {
+                $lease = Lease::query()->lockForUpdate()->findOrFail($invoice->lease_id);
+
+                if ($lease->hasRefundBeenPaid()) {
+                    throw ValidationException::withMessages([
+                        'payment' => 'A deposit payment cannot be voided after its refund has been recorded.',
+                    ]);
+                }
+            }
+
             $payment->update([
                 'voided_at' => now(),
                 'void_reason' => $reason,
             ]);
 
-            $this->recalculate(Invoice::query()->findOrFail($payment->invoice_id));
+            $this->recalculate($invoice);
 
             return $payment;
         });

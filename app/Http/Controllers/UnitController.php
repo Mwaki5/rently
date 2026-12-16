@@ -33,6 +33,7 @@ class UnitController extends Controller
         return view('units.index', [
             'account' => $account,
             'units' => $units,
+            'properties' => $account->properties()->orderBy('name')->get(),
             'unitTypes' => $account->unitTypes()->orderBy('name')->get(),
         ]);
     }
@@ -61,19 +62,38 @@ class UnitController extends Controller
      */
     public function store(StoreUnitRequest $request, Property $property): RedirectResponse
     {
+        $this->createUnit($request, $property);
+
+        return redirect()
+            ->route('properties.show', $property)
+            ->with('success', 'Unit added.');
+    }
+
+    /**
+     * Store a unit from the account-wide units page.
+     */
+    public function storeFromIndex(StoreUnitRequest $request): RedirectResponse
+    {
+        $property = Property::query()->findOrFail($request->validated('property_id'));
+
+        $this->createUnit($request, $property);
+
+        return redirect()
+            ->route('units.index')
+            ->with('success', 'Unit added.');
+    }
+
+    private function createUnit(StoreUnitRequest $request, Property $property): Unit
+    {
         $type = UnitType::query()->findOrFail($request->validated('unit_type_id'));
 
-        $property->units()->create([
+        return $property->units()->create([
             'account_id' => $property->account_id,
             'name' => $request->validated('name'),
             'unit_type_id' => $type->id,
             'monthly_rent' => $type->monthly_rent,
             'description' => $request->validated('description'),
         ]);
-
-        return redirect()
-            ->route('properties.show', $property)
-            ->with('success', 'Unit added.');
     }
 
     /**
