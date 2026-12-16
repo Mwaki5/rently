@@ -13,6 +13,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\UnitController;
+use App\Http\Controllers\UnitTypeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -29,6 +30,11 @@ Route::middleware(['auth', 'verified', 'role:owner', 'account.active'])->group(f
     Route::resource('properties.units', UnitController::class)
         ->scoped()
         ->except(['index', 'show']);
+
+    Route::get('unit-types', [UnitTypeController::class, 'index'])->name('unit-types.index');
+    Route::post('unit-types', [UnitTypeController::class, 'store'])->name('unit-types.store');
+    Route::patch('unit-types/{unitType}', [UnitTypeController::class, 'update'])->name('unit-types.update');
+    Route::delete('unit-types/{unitType}', [UnitTypeController::class, 'destroy'])->name('unit-types.destroy');
 
     Route::resource('tenants', TenantController::class)->except('show');
     Route::patch('tenants/{tenant}/end', [TenantController::class, 'end'])->name('tenants.end');

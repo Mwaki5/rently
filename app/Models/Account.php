@@ -50,6 +50,11 @@ class Account extends Model
         return $this->hasMany(Unit::class);
     }
 
+    public function unitTypes(): HasMany
+    {
+        return $this->hasMany(UnitType::class);
+    }
+
     public function tenants(): HasMany
     {
         return $this->hasMany(Tenant::class);

@@ -151,7 +151,28 @@ Route model binding runs a scoped query, so the row is invisible, Laravel throws
   }
   ```
 
-### 5.3 Units
+### 5.3 Unit types
+
+**Files:** `UnitTypeController`, `StoreUnitTypeRequest` / `UpdateUnitTypeRequest`, `UnitTypePolicy`, `UnitType`, **`app/Support/UnitTypeManager.php`**, `views/unit-types/{index,partials/form}`.
+
+A unit type is a reusable template — `Bedsitter`, `Shop`, `1 Bedroom`. Each one stores a `monthly_rent` and an optional `deposit_amount`. Units point at a type (`units.unit_type_id`) and copy its rent, so pricing lives in one place instead of being retyped on every room.
+
+- `unit-types.index` is a modal CRUD page like properties. Add its sidebar link with `x-sidebar-link` icon `types`.
+- `UnitController::store` ignores any posted rent and reads `monthly_rent` from the chosen type. A unit can never silently disagree with its type.
+- Changing a type's rent reprices **only vacant units**. Occupied units keep the rent their lease was signed at:
+
+  ```php
+  $unitType->units()
+      ->where('status', UnitStatus::Vacant)
+      ->update(['monthly_rent' => $unitType->monthly_rent]);
+  ```
+
+- A type can only be deleted when no unit uses it. The guard counts soft-deleted units too, so a deleted unit cannot leave a dangling foreign key.
+- The tenant form puts `data-deposit` on each unit option and pre-fills the lease deposit from the selected unit's type. The owner can still overwrite it before saving.
+- Validation: `name` and `monthly_rent` required, `deposit_amount` optional (blank becomes 0), names unique per account.
+- Tests: `tests/Feature/UnitTypes/UnitTypeControllerTest.php` covers create, duplicate names, cross-account isolation, repricing and the delete guard.
+
+### 5.4 Units
 
 **Files:** `UnitController`, unit requests and policy, `views/units/*`, plus unit modals inside `properties/show`.
 
@@ -164,7 +185,9 @@ Route::resource('properties.units', UnitController::class)->scoped()->except(['i
 
 `->scoped()` makes `/properties/5/units/9` verify that unit 9 belongs to property 5 (and, through the global scope, to your account). `Unit.status` is `vacant` / `occupied` and is maintained by the tenant lifecycle, never edited by hand.
 
-### 5.4 Tenants and the tenancy lifecycle
+The create and edit form is shared (`views/units/partials/form.blade.php`). It receives `$unitTypes` from the controller, renders a type picker, and shows the type's rent and deposit live with Alpine as the selection changes — so the owner sees the price before saving. `monthly_rent` is not an input: it is copied server-side.
+
+### 5.5 Tenants and the tenancy lifecycle
 
 **Files:** `TenantController`, `StoreTenantRequest` / `UpdateTenantRequest` / `EndTenantRequest`, `TenantPolicy`, `Tenant`, **`app/Support/TenantLifecycle.php`**, `views/tenants/*`.
 
@@ -183,7 +206,7 @@ lock the chosen unit → check it is vacant and has no active tenant/lease
 
 `delete()` refuses once invoices exist, because financial records outlive people records.
 
-### 5.5 Leases and billing
+### 5.6 Leases and billing
 
 **Files:** `LeaseController`, lease requests, `LeasePolicy`, `Lease`, **`InvoiceIssuer`**, **`LeaseManager`**, **`RentSchedule`**, `views/leases/{index,show}`.
 
@@ -208,7 +231,7 @@ $serial = (int) Invoice::query()->where('account_id', $accountId)->max('serial')
 
 Payments use the same trick for `RCT-0001`. Without the lock, two simultaneous writes can choose the same number.
 
-### 5.6 Invoices
+### 5.7 Invoices
 
 **Files:** `InvoiceController`, `VoidInvoiceRequest`, `InvoicePolicy`, `Invoice`, `InvoiceLine`, `views/invoices/show`, `views/pdf/invoice`.
 
@@ -220,7 +243,7 @@ $invoice->status->isOpen() && $invoice->due_on->isBefore(today()) && $invoice->b
 
 Voiding is only allowed while `amount_paid = 0` **and** there are no pending collections — a voided invoice that once held money would leave an unexplained gap in the ledger. PDFs are produced by `PdfRenderer` (dompdf) from the same data the screen shows.
 
-### 5.7 Payments
+### 5.8 Payments
 
 **Files:** `PaymentController`, `StorePaymentRequest`, `StoreTenantPaymentRequest`, `VoidPaymentRequest`, `PaymentPolicy`, `Payment`, **`app/Support/InvoiceLedger.php`**, `views/payments/index`, the payment modal in `invoices/show`, `views/pdf/receipt`.
 
@@ -261,13 +284,13 @@ Only **settled, non-void** payments count. Pending ones merely *reserve* the bal
 app(Tenancy::class)->runFor($account, fn () => $ledger->settle($payment, $reference, $payload));
 ```
 
-### 5.8 Deposits and refunds
+### 5.9 Deposits and refunds
 
 **Files:** `DepositSettlement`, `RecordRefundRequest`, `EndLeaseRequest`, `EndTenantRequest`.
 
 The rule in one line: **refund = max(deposit actually collected − damages, 0)**. Damages beyond the deposit are exposed as `uncoveredDamages()` rather than turned into a debt. The deposit locks once the first payment lands, and `hasRefundBeenPaid()` prevents paying a refund twice.
 
-### 5.9 Dashboard, admin area, public site
+### 5.10 Dashboard, admin area, public site
 
 - `DashboardController` is an invokable single-action controller. It aggregates counts, occupancy, expected versus collected rent, outstanding balances and deposits held.
 - `app/Http/Controllers/Admin/*` sits under `/admin` behind `role:super_admin` and `not-impersonating`. Impersonation stores a session marker, and `PreventImpersonation` blocks admin routes while it is active.

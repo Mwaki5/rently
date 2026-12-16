@@ -97,6 +97,13 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Neon's pooler runs pgbouncer in transaction mode, which drops
+            // server-side prepared statements between statements. Native
+            // prepares abort any multi-statement transaction (invoice
+            // issuance, payments, migrations), so let PDO emulate them.
+            'options' => [
+                PDO::ATTR_EMULATE_PREPARES => true,
+            ],
         ],
 
         'sqlsrv' => [

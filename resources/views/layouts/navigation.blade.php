@@ -46,6 +46,10 @@
                 {{ __('Units') }}
             </x-sidebar-link>
 
+            <x-sidebar-link :href="route('unit-types.index')" icon="types" :active="request()->routeIs('unit-types.*')">
+                {{ __('Unit types') }}
+            </x-sidebar-link>
+
             <x-sidebar-link :href="route('tenants.index')" icon="tenants" :active="request()->routeIs('tenants.*')">
                 {{ __('Tenants') }}
             </x-sidebar-link>

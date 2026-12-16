@@ -37,7 +37,7 @@ class TenantController extends Controller
             ->paginate(15);
 
         $allUnits = $account->units()
-            ->with('property')
+            ->with(['property', 'unitType'])
             ->get()
             ->sortBy(fn (Unit $unit): string => $unit->property->name.' '.$unit->name)
             ->values();
@@ -166,7 +166,7 @@ class TenantController extends Controller
     private function availableUnits(Account $account, array $includeUnitIds = []): Collection
     {
         return $account->units()
-            ->with('property')
+            ->with(['property', 'unitType'])
             ->where(function ($query) use ($includeUnitIds): void {
                 $query->where('status', UnitStatus::Vacant);
 

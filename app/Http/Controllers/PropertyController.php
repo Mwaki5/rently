@@ -72,8 +72,11 @@ class PropertyController extends Controller
     {
         Gate::authorize('view', $property);
 
+        $account = $tenancy->requireAccount();
+
         $property->load([
             'units' => fn ($query) => $query->orderBy('name')->orderBy('id'),
+            'units.unitType',
             'units.activeTenant',
         ]);
 
@@ -84,9 +87,10 @@ class PropertyController extends Controller
         ];
 
         return view('properties.show', [
-            'account' => $tenancy->requireAccount(),
+            'account' => $account,
             'property' => $property,
             'unitStats' => $unitStats,
+            'unitTypes' => $account->unitTypes()->orderBy('name')->get(),
         ]);
     }
 

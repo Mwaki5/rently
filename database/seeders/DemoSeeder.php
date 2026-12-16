@@ -5,11 +5,11 @@ namespace Database\Seeders;
 use App\Enums\AccountStatus;
 use App\Enums\AccountType;
 use App\Enums\PaymentMethod;
-use App\Enums\UnitType;
 use App\Enums\UserRole;
 use App\Models\Account;
 use App\Models\Property;
 use App\Models\Unit;
+use App\Models\UnitType;
 use App\Models\User;
 use App\Support\InvoiceIssuer;
 use App\Support\InvoiceLedger;
@@ -78,22 +78,34 @@ class DemoSeeder extends Seeder
                 'region' => 'Nairobi County',
             ]);
 
-            Unit::factory()->forProperty($kileleshwa)->create([
-                'name' => 'A1',
-                'unit_type' => UnitType::TwoBDR,
+            $twoBedroom = UnitType::factory()->forAccount($account)->create([
+                'name' => 'Two Bedroom',
                 'monthly_rent' => 65000,
+                'deposit_amount' => 65000,
             ]);
 
-            $a2 = Unit::factory()->forProperty($kileleshwa)->create([
-                'name' => 'A2',
-                'unit_type' => UnitType::OneBDR,
+            $oneBedroom = UnitType::factory()->forAccount($account)->create([
+                'name' => 'One Bedroom',
                 'monthly_rent' => 48000,
+                'deposit_amount' => 48000,
             ]);
 
-            $b1 = Unit::factory()->forProperty($westlands)->create([
-                'name' => 'B1',
-                'unit_type' => UnitType::ThreeBDR,
+            $threeBedroom = UnitType::factory()->forAccount($account)->create([
+                'name' => 'Three Bedroom',
                 'monthly_rent' => 110000,
+                'deposit_amount' => 110000,
+            ]);
+
+            Unit::factory()->ofType($twoBedroom)->forProperty($kileleshwa)->create([
+                'name' => 'A1',
+            ]);
+
+            $a2 = Unit::factory()->ofType($oneBedroom)->forProperty($kileleshwa)->create([
+                'name' => 'A2',
+            ]);
+
+            $b1 = Unit::factory()->ofType($threeBedroom)->forProperty($westlands)->create([
+                'name' => 'B1',
             ]);
 
             app(TenantLifecycle::class)->create($account, [

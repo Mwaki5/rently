@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\UnitStatus;
-use App\Enums\UnitType;
 use App\Models\Concerns\BelongsToAccount;
 use Database\Factories\UnitFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -17,8 +16,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'account_id',
     'property_id',
+    'unit_type_id',
     'name',
-    'unit_type',
     'monthly_rent',
     'status',
     'description',
@@ -35,6 +34,11 @@ class Unit extends Model
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    public function unitType(): BelongsTo
+    {
+        return $this->belongsTo(UnitType::class);
     }
 
     public function tenants(): HasMany
@@ -60,7 +64,6 @@ class Unit extends Model
     protected function casts(): array
     {
         return [
-            'unit_type' => UnitType::class,
             'monthly_rent' => 'decimal:2',
             'status' => UnitStatus::class,
         ];

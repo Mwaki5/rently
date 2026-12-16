@@ -3,9 +3,9 @@
 namespace Database\Factories;
 
 use App\Enums\UnitStatus;
-use App\Enums\UnitType;
 use App\Models\Property;
 use App\Models\Unit;
+use App\Models\UnitType;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -22,8 +22,8 @@ class UnitFactory extends Factory
     {
         return [
             'property_id' => Property::factory(),
+            'unit_type_id' => null,
             'name' => 'Unit '.fake()->unique()->bothify('##?'),
-            'unit_type' => fake()->randomElement([UnitType::Single, UnitType::Shop, UnitType::BedSitter, UnitType::OneBDR, UnitType::TwoBDR, UnitType::ThreeBDR, UnitType::FourBDR, UnitType::Other]),
             'monthly_rent' => fake()->randomFloat(2, 5000, 150000),
             'status' => UnitStatus::Vacant,
             'description' => fake()->optional()->sentence(),
@@ -43,11 +43,41 @@ class UnitFactory extends Factory
         });
     }
 
+    /**
+     * Attach the unit to a property, creating a matching unit type when none is
+     * supplied.
+     */
     public function forProperty(Property $property): static
     {
+        return $this->state(function (array $attributes) use ($property): array {
+            $unitTypeId = $attributes['unit_type_id'] ?? null;
+            $monthlyRent = $attributes['monthly_rent'] ?? null;
+
+            if ($unitTypeId === null) {
+                $type = UnitType::factory()->create([
+                    'account_id' => $property->account_id,
+                    'monthly_rent' => $monthlyRent ?? fake()->randomFloat(2, 5000, 150000),
+                ]);
+
+                $unitTypeId = $type->id;
+                $monthlyRent = $type->monthly_rent;
+            }
+
+            return [
+                'account_id' => $property->account_id,
+                'property_id' => $property->id,
+                'unit_type_id' => $unitTypeId,
+                'monthly_rent' => $monthlyRent,
+            ];
+        });
+    }
+
+    public function ofType(UnitType $unitType): static
+    {
         return $this->state(fn (array $attributes) => [
-            'account_id' => $property->account_id,
-            'property_id' => $property->id,
+            'account_id' => $unitType->account_id,
+            'unit_type_id' => $unitType->id,
+            'monthly_rent' => $unitType->monthly_rent,
         ]);
     }
 

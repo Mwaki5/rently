@@ -21,7 +21,8 @@ Last updated: 2026-12-15
   - **Owner** — manages an account's portfolio.
   - **Tenant** — a renter; the identity is recorded but has no portal yet.
   - **Super admin** — platform staff with no account of their own.
-- Owners: full CRUD for **properties** and **units** (soft deletes), plus
+- Owners: full CRUD for **properties**, **unit types** (reusable layouts that
+  carry a rent and an optional deposit) and **units** (soft deletes), plus
   **tenant records** and unit assignment.
 - Tenant lifecycle: add a renter, move them between units, end a tenancy and
   delete their record. A unit has at most one active tenancy, and active
@@ -44,8 +45,8 @@ Last updated: 2026-12-15
   approve/suspend/reactivate actions, a users list and audited **impersonation**.
 - Account status is enforced at login and on every request; owners of
   pending/suspended accounts are signed out.
-- Role-aware sidebar: owners see Dashboard, Properties, Units, Tenants and
-  Leases & invoices; super admins see Overview, Accounts and Users.
+- Role-aware sidebar: owners see Dashboard, Properties, Units, Unit types,
+  Tenants and Leases & invoices; super admins see Overview, Accounts and Users.
 - Dashboard with property/unit/vacancy/tenant counts, rent collected this month,
   outstanding invoice balance and deposits held.
 - Profile editing including phone number.
@@ -214,18 +215,27 @@ Index: `(account_id, created_at)`.
 Only `name` is required. `address_line_1`, `postal_code` and `country` were removed
 in the Phase 0 cleanup; existing data used a single address line.
 
+### `unit_types`
+
+`id`, `account_id` (FK, cascade), `name`, `monthly_rent` (decimal 12,2),
+`deposit_amount` (decimal 12,2, default 0), `description`, timestamps.
+
+Unique: `(account_id, name)`. This is the pricing template a unit inherits.
+`deposit_amount` is a suggestion pre-filled on the tenant form, not a hard rule.
+
 ### `units`
 
-`id`, `account_id` (FK, cascade), `property_id` (FK, cascade), `name`,
-`unit_type` (`studio` / `one_bdr` / `two_bdr` / `three_bdr` / `shop` / `office`,
-`App\Enums\UnitType`), `monthly_rent` (decimal 12,2), `status`
-(`vacant`/`occupied`/`reserved`/`maintenance`), `description`, timestamps,
-`deleted_at`.
+`id`, `account_id` (FK, cascade), `property_id` (FK, cascade), `unit_type_id`
+(nullable FK → `unit_types.id`, restrict on delete), `name`, `monthly_rent`
+(decimal 12,2), `status` (`vacant`/`occupied`/`reserved`/`maintenance`),
+`description`, timestamps, `deleted_at`.
 
 Indexes: `(property_id, status)`, `(account_id, status)`.
 
-Floor, bedrooms, bathrooms and size columns were removed; `unit_type` replaces the
-old bedroom count.
+`monthly_rent` is copied from the selected unit type when the type changes.
+Changing a type's rent reprices only its vacant units; occupied units keep the
+rent their lease was signed at. The old fixed `App\Enums\UnitType` enum column is
+gone — unit types are data now.
 
 ### `tenants`
 
@@ -406,8 +416,13 @@ Owners of inactive accounts get a validation error instead of a session.
   `error` flash message).
 - Property fields are free text; only `name` is required. The property modal
   captures name, address line, city, region and description.
-- Unit fields: `name`, `unit_type`, `monthly_rent`, `status` required;
-  description optional.
+- Unit type fields: `name` and `monthly_rent` required, `deposit_amount`
+  optional (stored as 0 when blank), `description` optional. Names are unique per
+  account. Deleting a type is refused while any unit (including a soft-deleted
+  one) still uses it.
+- Unit fields: `name` and `unit_type_id` required, `status` required on update.
+  The rent is always read from the selected type, even if a `monthly_rent` field
+  is posted.
 - Unit names are validated unique per property among non-deleted rows.
 - Tenant fields: `name`, `phone`, `move_in_date` required; `email`, `id_number`,
   `next_of_kin_name`, `next_of_kin_phone`, `unit_id`, `monthly_rent` (defaults to
@@ -419,7 +434,9 @@ Owners of inactive accounts get a validation error instead of a session.
   unit `vacant` if no other active tenancy uses it.
 - A tenant may be recorded without a unit (e.g. a renter who has not moved in yet).
 - Currency lives on the account (`KES` default) and is rendered with
-  `Number::currency(..., 'en_KE')` via the `<x-money>` component.
+  `App\Support\Money::format()` via the `<x-money>` component. Do not use
+  `Number::currency()`: it requires the `intl` extension, which the Render image
+  does not include.
 
 Routes:
 
@@ -429,6 +446,8 @@ Routes:
 /properties/{property}             properties.show/update/destroy
 /properties/{property}/edit
 /units                             units.index
+/unit-types                        unit-types.index/store
+/unit-types/{unitType}             unit-types.update/destroy
 /properties/{property}/units/create
 /properties/{property}/units/{unit}/edit
 /tenants                           tenants.index/create/store
@@ -792,13 +811,14 @@ The demo seeder is for development only; do not run it in production.
 | Lease billing services | `app/Support/{InvoiceIssuer,InvoiceLedger,DepositSettlement,RentSchedule,LeaseManager,PdfRenderer}.php` |
 | Global scope | `app/Models/Scopes/AccountScope.php`, `app/Models/Concerns/BelongsToAccount.php` |
 | Phone rules | `app/Support/PhoneNumber.php` |
-| Enums | `app/Enums/{AccountType,AccountStatus,UserRole,UnitType,UnitStatus,TenantStatus,LeaseStatus,InvoiceType,InvoiceStatus,PaymentMethod,PaymentChannel,PaymentStatus}.php` |
+| Enums | `app/Enums/{AccountType,AccountStatus,UserRole,UnitStatus,TenantStatus,LeaseStatus,InvoiceType,InvoiceStatus,PaymentMethod,PaymentChannel,PaymentStatus}.php` |
 | Auth | `app/Http/Requests/Auth/{RegisterRequest,LoginRequest}.php`, `app/Http/Controllers/Auth/*` |
 | Role/status gates | `app/Http/Middleware/{EnsureUserHasRole,EnsureAccountIsActive,PreventImpersonation}.php` |
-| Properties/units/tenants | `app/Http/Controllers/{PropertyController,UnitController,TenantController}.php`, `app/Policies/*` |
+| Properties/unit types/units/tenants | `app/Http/Controllers/{PropertyController,UnitTypeController,UnitController,TenantController}.php`, `app/Policies/*` |
+| Unit type pricing | `app/Support/UnitTypeManager.php` |
 | Leases/billing | `app/Http/Controllers/{LeaseController,InvoiceController,PaymentController}.php`, `app/Policies/{LeasePolicy,InvoicePolicy,PaymentPolicy}.php` |
 | Payment ledger | `app/Support/InvoiceLedger.php` (manual + pending/settle/fail), `app/Enums/{PaymentChannel,PaymentStatus}.php` |
 | Admin area | `app/Http/Controllers/Admin/*`, `app/Models/Impersonation.php` |
 | Routes | `routes/web.php`, `routes/auth.php` |
-| UI | `resources/views/{dashboard,properties,units,tenants,leases,invoices,admin,auth,pdf}/*`, `resources/views/components/*` |
-| Tests | `tests/Feature/*`, `tests/Unit/Support/PhoneNumberTest.php` |
+| UI | `resources/views/{dashboard,properties,unit-types,units,tenants,leases,invoices,admin,auth,pdf}/*`, `resources/views/components/*` |
+| Tests | `tests/Feature/*`, `tests/Unit/Support/{PhoneNumberTest,MoneyTest}.php` |

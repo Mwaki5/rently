@@ -6,6 +6,7 @@ use App\Http\Requests\StoreUnitRequest;
 use App\Http\Requests\UpdateUnitRequest;
 use App\Models\Property;
 use App\Models\Unit;
+use App\Models\UnitType;
 use App\Support\Tenancy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class UnitController extends Controller
         $account = $tenancy->requireAccount();
 
         $units = $account->units()
-            ->with(['property', 'activeTenant'])
+            ->with(['property', 'unitType', 'activeTenant'])
             ->latest()
             ->latest('id')
             ->paginate(12);
@@ -32,6 +33,7 @@ class UnitController extends Controller
         return view('units.index', [
             'account' => $account,
             'units' => $units,
+            'unitTypes' => $account->unitTypes()->orderBy('name')->get(),
         ]);
     }
 
@@ -42,20 +44,31 @@ class UnitController extends Controller
     {
         Gate::authorize('update', $property);
 
+        $account = $tenancy->requireAccount();
+
         return view('units.create', [
-            'account' => $tenancy->requireAccount(),
+            'account' => $account,
             'property' => $property,
+            'unitTypes' => $account->unitTypes()->orderBy('name')->get(),
         ]);
     }
 
     /**
      * Store a newly created unit.
+     *
+     * The rent always comes from the selected unit type, so the two can never
+     * drift apart.
      */
     public function store(StoreUnitRequest $request, Property $property): RedirectResponse
     {
+        $type = UnitType::query()->findOrFail($request->validated('unit_type_id'));
+
         $property->units()->create([
-            ...$request->validated(),
             'account_id' => $property->account_id,
+            'name' => $request->validated('name'),
+            'unit_type_id' => $type->id,
+            'monthly_rent' => $type->monthly_rent,
+            'description' => $request->validated('description'),
         ]);
 
         return redirect()
@@ -70,10 +83,13 @@ class UnitController extends Controller
     {
         Gate::authorize('update', $unit);
 
+        $account = $tenancy->requireAccount();
+
         return view('units.edit', [
-            'account' => $tenancy->requireAccount(),
+            'account' => $account,
             'property' => $property,
             'unit' => $unit,
+            'unitTypes' => $account->unitTypes()->orderBy('name')->get(),
         ]);
     }
 
@@ -82,7 +98,20 @@ class UnitController extends Controller
      */
     public function update(UpdateUnitRequest $request, Property $property, Unit $unit): RedirectResponse
     {
-        $unit->update($request->validated());
+        $type = UnitType::query()->findOrFail($request->validated('unit_type_id'));
+
+        $attributes = [
+            'name' => $request->validated('name'),
+            'unit_type_id' => $type->id,
+            'status' => $request->validated('status'),
+            'description' => $request->validated('description'),
+        ];
+
+        if ($unit->unit_type_id !== $type->id) {
+            $attributes['monthly_rent'] = $type->monthly_rent;
+        }
+
+        $unit->update($attributes);
 
         return redirect()
             ->route('properties.show', $property)

@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\UnitType;
 use App\Models\Property;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Query\Builder;
@@ -50,9 +49,25 @@ class StoreUnitRequest extends FormRequest
                         ->where('property_id', $property->id)
                         ->whereNull('deleted_at')),
             ],
-            'monthly_rent' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
-            'unit_type' => ['required', Rule::enum(UnitType::class)],
+            'unit_type_id' => [
+                'required',
+                'integer',
+                Rule::exists('unit_types', 'id')
+                    ->where('account_id', $this->user()?->account_id),
+            ],
             'description' => ['nullable', 'string', 'max:5000'],
+        ];
+    }
+
+    /**
+     * Get custom messages for validator errors.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'unit_type_id.exists' => 'Choose a unit type from this account.',
         ];
     }
 }

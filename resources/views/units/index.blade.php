@@ -11,6 +11,10 @@
                     </svg>
                     {{ __('View properties') }}
                 </a>
+
+                <a href="{{ route('unit-types.index') }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
+                    {{ __('Unit types') }}
+                </a>
             </x-page-header>
 
             @if ($units->isEmpty())
@@ -48,7 +52,7 @@
                                         <td class="whitespace-nowrap px-6 py-4">
                                             <div class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ $unit->name }}</div>
                                             <div class="text-xs text-slate-500 dark:text-gray-400">
-                                                {{ $unit->unit_type->label() }}
+                                                {{ $unit->unitType?->name ?? __('No type') }}
                                                 @if ($unit->activeTenant)
                                                     <span class="text-slate-400 dark:text-gray-500">·</span> {{ $unit->activeTenant->name }}
                                                 @endif
@@ -63,7 +67,7 @@
                                             <x-money :amount="$unit->monthly_rent" :currency="$account->currency" />
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4 text-sm text-slate-600 dark:text-gray-300">
-                                            {{ $unit->unit_type->label() }}
+                                            {{ $unit->unitType?->name ?? __('No type') }}
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             <x-status-badge :status="$unit->status" />
@@ -114,6 +118,7 @@
                 'submitLabel' => __('Save changes'),
                 'modal' => 'unit-edit-'.$unit->id,
                 'prefix' => 'unit-edit-'.$unit->id,
+                'unitTypes' => $unitTypes,
             ])
         </x-form-modal>
 

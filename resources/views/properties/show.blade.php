@@ -78,7 +78,7 @@
                                         <td class="whitespace-nowrap px-6 py-4">
                                             <div class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ $unit->name }}</div>
                                             <div class="text-xs text-slate-500 dark:text-gray-400">
-                                                {{ $unit->unit_type->label() }}
+                                                {{ $unit->unitType?->name ?? __('No type') }}
                                                 @if ($unit->activeTenant)
                                                     <span class="text-slate-400 dark:text-gray-500">·</span> {{ $unit->activeTenant->name }}
                                                 @endif
@@ -88,7 +88,7 @@
                                             <x-money :amount="$unit->monthly_rent" :currency="$account->currency" />
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4 text-sm text-slate-600 dark:text-gray-300">
-                                            {{ $unit->unit_type->label() }}
+                                            {{ $unit->unitType?->name ?? __('No type') }}
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4">
                                             <x-status-badge :status="$unit->status" />
@@ -142,6 +142,7 @@
             'unit' => null,
             'modal' => 'unit-create',
             'prefix' => 'unit-create',
+            'unitTypes' => $unitTypes,
         ])
     </x-form-modal>
 
@@ -158,6 +159,7 @@
                 'submitLabel' => __('Save changes'),
                 'modal' => 'unit-edit-'.$unit->id,
                 'prefix' => 'unit-edit-'.$unit->id,
+                'unitTypes' => $unitTypes,
             ])
         </x-form-modal>
 

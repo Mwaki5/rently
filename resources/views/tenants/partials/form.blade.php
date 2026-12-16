@@ -13,21 +13,29 @@
     class="space-y-6"
     x-data="{
         autoFilledRent: null,
+        autoFilledDeposit: null,
         syncRent(event) {
-            const rent = event.target.selectedOptions[0]?.dataset.rent;
+            const option = event.target.selectedOptions[0];
+            const rent = option?.dataset.rent;
+            const deposit = option?.dataset.deposit;
 
             if (rent !== undefined) {
                 this.$refs.monthlyRent.value = rent;
                 this.autoFilledRent = rent;
-
-                return;
-            }
-
-            if (this.autoFilledRent !== null && this.$refs.monthlyRent.value === this.autoFilledRent) {
+            } else if (this.autoFilledRent !== null && this.$refs.monthlyRent.value === this.autoFilledRent) {
                 this.$refs.monthlyRent.value = '';
+                this.autoFilledRent = null;
+            } else {
+                this.autoFilledRent = null;
             }
 
-            this.autoFilledRent = null;
+            if (deposit !== undefined && deposit !== '') {
+                this.$refs.depositAmount.value = deposit;
+                this.autoFilledDeposit = deposit;
+            } else if (this.autoFilledDeposit !== null && this.$refs.depositAmount.value === this.autoFilledDeposit) {
+                this.$refs.depositAmount.value = '';
+                this.autoFilledDeposit = null;
+            }
         },
     }"
 >
@@ -91,8 +99,8 @@
                 @foreach ($units->groupBy(fn ($unit): string => $unit->property->name) as $propertyName => $propertyUnits)
                     <optgroup label="{{ $propertyName }}">
                         @foreach ($propertyUnits as $unit)
-                            <option value="{{ $unit->id }}" data-rent="{{ $unit->monthly_rent }}" @selected((string) $field('unit_id', $tenant?->unit_id ?? '') === (string) $unit->id)>
-                                {{ $unit->name }} — {{ $unit->unit_type->label() }}
+                            <option value="{{ $unit->id }}" data-rent="{{ $unit->monthly_rent }}" data-deposit="{{ $unit->unitType?->deposit_amount }}" @selected((string) $field('unit_id', $tenant?->unit_id ?? '') === (string) $unit->id)>
+                                {{ $unit->name }} — {{ $unit->unitType?->name ?? __('No type') }}
                             </option>
                         @endforeach
                     </optgroup>
@@ -120,8 +128,8 @@
         <div class="grid gap-6 sm:grid-cols-2">
             <div>
                 <x-input-label :for="$prefix.'-deposit-amount'" :value="__('Security deposit (:currency)', ['currency' => $account->currency])" />
-                <x-text-input :id="$prefix.'-deposit-amount'" name="deposit_amount" type="number" min="0" step="0.01" class="mt-1 block w-full" :value="$field('deposit_amount', $tenant?->activeLease?->deposit_amount ?? '')" placeholder="{{ __('Optional') }}" />
-                <p class="mt-1 text-xs text-slate-500 dark:text-gray-400">{{ __('Refundable at move-out after deductions. An invoice is issued with the first month rent.') }}</p>
+                <x-text-input :id="$prefix.'-deposit-amount'" name="deposit_amount" type="number" min="0" step="0.01" class="mt-1 block w-full" :value="$field('deposit_amount', $tenant?->activeLease?->deposit_amount ?? '')" placeholder="{{ __('Optional') }}" x-ref="depositAmount" />
+                <p class="mt-1 text-xs text-slate-500 dark:text-gray-400">{{ __('Defaults to the selected unit type deposit. You can adjust it. Refundable at move-out after deductions.') }}</p>
                 <x-input-error class="mt-2" :messages="$fieldErrors('deposit_amount')" />
             </div>
 
