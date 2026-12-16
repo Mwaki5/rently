@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Support\Tenancy;
@@ -15,7 +16,10 @@ class AccountController extends Controller
     public function index(): View
     {
         $accounts = Account::query()
-            ->with(['users' => fn ($query) => $query->orderBy('id')])
+            ->with(['users' => fn ($query) => $query
+                ->where('role', UserRole::Owner)
+                ->orderBy('id')
+                ->limit(1)])
             ->withCount('users')
             ->latest()
             ->latest('id')
@@ -32,12 +36,15 @@ class AccountController extends Controller
     public function show(Account $account, Tenancy $tenancy): View
     {
         $portfolio = $tenancy->runFor($account, function () use ($account): array {
-            $account->load('users');
-
             return [
                 'propertiesCount' => $account->properties()->count(),
                 'unitsCount' => $account->units()->count(),
                 'activeTenantsCount' => $account->tenants()->active()->count(),
+                'usersCount' => $account->users()->count(),
+                'users' => $account->users()
+                    ->orderBy('name')
+                    ->paginate(10, ['*'], 'users_page')
+                    ->withQueryString(),
                 'properties' => $account->properties()
                     ->withCount('units')
                     ->latest()

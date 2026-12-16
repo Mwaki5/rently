@@ -109,6 +109,10 @@
                     </div>
                 </div>
             @endif
+
+            @if ($types->hasPages())
+                <div>{{ $types->links() }}</div>
+            @endif
         </div>
     </div>
 

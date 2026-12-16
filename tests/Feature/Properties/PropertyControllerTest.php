@@ -94,6 +94,21 @@ test('an owner can view their own property with its units', function () {
         ->assertSee('unit-delete-'.$unit->id, false);
 });
 
+test('a property unit list is paginated with navigation links', function () {
+    $user = User::factory()->create();
+    $property = Property::factory()->for($user->account)->create();
+
+    Unit::factory()->forProperty($property)->count(16)->sequence(
+        fn ($sequence): array => ['name' => 'Unit '.str_pad((string) ($sequence->index + 1), 2, '0', STR_PAD_LEFT)],
+    )->create();
+
+    $this->actingAs($user)
+        ->get(route('properties.show', $property))
+        ->assertOk()
+        ->assertSee('units_page=2')
+        ->assertViewHas('units', fn ($units): bool => $units->count() === 15 && $units->total() === 16);
+});
+
 test('a property from another account is not found', function () {
     $user = User::factory()->create();
 

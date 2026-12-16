@@ -165,7 +165,7 @@
                     <p class="mt-1 text-sm text-slate-500 dark:text-gray-400">{{ __('Security deposit and rent invoices issued for this lease.') }}</p>
                 </div>
 
-                @if ($lease->invoices->isEmpty())
+                @if ($invoices->isEmpty())
                     <div class="px-5 py-8 text-center text-sm text-slate-500 dark:text-gray-400 sm:px-6">
                         {{ __('No invoices have been issued yet.') }}
                     </div>
@@ -185,7 +185,7 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 dark:divide-gray-800">
-                                @foreach ($lease->invoices->sortBy('id') as $invoice)
+                                @foreach ($invoices as $invoice)
                                     <tr class="transition hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
                                         <td class="px-3 py-4 sm:px-6">
                                             <a href="{{ route('invoices.show', $invoice) }}" class="text-sm font-semibold text-gray-900 hover:text-indigo-600 dark:text-gray-100 dark:hover:text-indigo-400">
@@ -225,6 +225,10 @@
                             </tbody>
                         </table>
                     </div>
+
+                    @if ($invoices->hasPages())
+                        <div class="border-t border-slate-100 px-6 py-4 dark:border-gray-800">{{ $invoices->links() }}</div>
+                    @endif
                 @endif
             </div>
 

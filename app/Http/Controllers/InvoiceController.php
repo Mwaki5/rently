@@ -69,11 +69,17 @@ class InvoiceController extends Controller
     {
         Gate::authorize('view', $invoice);
 
-        $invoice->load(['lease.tenant', 'lease.unit.property', 'lines', 'payments']);
+        $invoice->load(['lease.tenant', 'lease.unit.property', 'lines']);
+
+        $payments = $invoice->payments()
+            ->orderBy('id')
+            ->paginate(15, ['*'], 'payments_page')
+            ->withQueryString();
 
         return view('invoices.show', [
             'account' => $this->tenancy->requireAccount(),
             'invoice' => $invoice,
+            'payments' => $payments,
         ]);
     }
 

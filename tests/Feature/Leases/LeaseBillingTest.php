@@ -578,6 +578,28 @@ test('the lease page lists invoices and the invoice and receipt download as pdf'
         ->assertHeader('content-type', 'application/pdf');
 });
 
+test('lease invoices and invoice payments are paginated with navigation links', function () {
+    [$user, $account, $property, $unit] = leaseBillingContext();
+
+    $lease = leaseUnit($user, $unit);
+    $invoice = $lease->rentInvoices()->firstOrFail();
+
+    Invoice::factory()->forLease($lease)->count(15)->create();
+    Payment::factory()->forInvoice($invoice)->count(16)->create();
+
+    $this->actingAs($user)
+        ->get(route('leases.show', $lease))
+        ->assertOk()
+        ->assertSee('invoices_page=2')
+        ->assertViewHas('invoices', fn ($invoices): bool => $invoices->count() === 15 && $invoices->total() === 16);
+
+    $this->actingAs($user)
+        ->get(route('invoices.show', $invoice))
+        ->assertOk()
+        ->assertSee('payments_page=2')
+        ->assertViewHas('payments', fn ($payments): bool => $payments->count() === 15 && $payments->total() === 16);
+});
+
 test('tenant users cannot manage leases or invoices', function () {
     [$user, $account, $property, $unit] = leaseBillingContext();
 

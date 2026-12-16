@@ -142,6 +142,7 @@ Route model binding runs a scoped query, so the row is invisible, Laravel throws
 **Files:** `PropertyController`, `StorePropertyRequest` / `UpdatePropertyRequest`, `PropertyPolicy`, `Property`, `views/properties/{index,create,edit,show,partials/form}`.
 
 - `index` lists properties with unit counts; `show` is the property page that also hosts the **unit** modals.
+- Resource indexes use paginators with visible navigation links. The property detail page also paginates its unit table (15 per page) and renders edit/delete modals only for the current page; summary counts come from database counts, not from loading every unit.
 - Create and edit use modals dispatched with `$dispatch('open-modal', 'property-create')`.
 - Deleting soft-deletes the property **and** its units in one transaction, and is refused while an active tenancy exists:
 
@@ -158,6 +159,7 @@ Route model binding runs a scoped query, so the row is invisible, Laravel throws
 A unit type is a reusable template — `Bedsitter`, `Shop`, `1 Bedroom`. Each one stores a `monthly_rent` and an optional `deposit_amount`. Units point at a type (`units.unit_type_id`) and copy its rent, so pricing lives in one place instead of being retyped on every room.
 
 - `unit-types.index` is a modal CRUD page like properties. Add its sidebar link with `x-sidebar-link` icon `types`.
+- Unit types are paginated 15 per page, including their row actions and modals, with pagination links below the table.
 - `UnitController::store` ignores any posted rent and reads `monthly_rent` from the chosen type. A unit can never silently disagree with its type.
 - Changing a type's rent reprices **only vacant units**. Occupied units keep the rent their lease was signed at:
 
@@ -211,6 +213,10 @@ lock the chosen unit → check it is vacant and has no active tenant/lease
 **Files:** `LeaseController`, lease requests, `LeasePolicy`, `Lease`, **`InvoiceIssuer`**, **`LeaseManager`**, **`RentSchedule`**, `views/leases/{index,show}`.
 
 `leases/show` is the cockpit: terms, deposit position, invoice list, and actions (issue next rent, edit terms, end lease, record refund).
+
+The invoice history on a lease page is paginated 15 per page with links. Invoice
+payment history on the invoice page is also paginated 15 per page; the matching
+void-payment modals are rendered only for the current page.
 
 `InvoiceIssuer` owns all invoice creation:
 
@@ -299,6 +305,7 @@ The deposit cannot change while a provider collection is pending, and locks once
 ### 5.10 Dashboard, admin area, public site
 
 - `DashboardController` is an invokable single-action controller. It aggregates counts, occupancy, expected versus collected rent, outstanding balances and deposits held.
+- Admin account details paginate the account's users 10 per page. Their property and tenant panels are explicitly limited to the six most recent records; admin account and user index pages are paginated as well.
 - The dashboard keeps onboarding compact: a **View setup guide** trigger opens an on-demand modal instead of showing the full checklist in the main page. The modal shows account progress, completed and available steps, links to the relevant screens, and examples for setting up a sample apartment building.
 - The guided setup order is property → unit type → units → tenant/lease → payment. For example, an owner can create **Sunrise Apartments** in Westlands, define a **Bedsitter** at Ksh 8,000/month with an optional Ksh 8,000 deposit, add units **A-01** and **A-02**, assign **Jane Wanjiku** to A-01, then record her M-Pesa payment and reference. The examples are illustrative; owners should use their actual rental details.
 - Setup completion is derived from the account's existing records. The guide links to the next available step; later steps explain which earlier records are needed. Assigning a vacant unit while adding a tenant starts the lease and issues the initial rent and deposit invoices. Recorded payments are applied to the oldest open invoices first.

@@ -30,7 +30,8 @@ class UnitTypeController extends Controller
             'types' => $account->unitTypes()
                 ->withCount('units')
                 ->orderBy('name')
-                ->get(),
+                ->paginate(15)
+                ->withQueryString(),
         ]);
     }
 

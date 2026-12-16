@@ -39,6 +39,20 @@ test('the unit types index only lists types in the authenticated account', funct
         ->assertDontSee('Other Shop');
 });
 
+test('the unit types index paginates the account unit types with navigation links', function () {
+    [$user, $account] = unitTypeTestContext();
+
+    UnitType::factory()->forAccount($account)->count(16)->sequence(
+        fn ($sequence): array => ['name' => 'Unit type '.str_pad((string) ($sequence->index + 1), 2, '0', STR_PAD_LEFT)],
+    )->create();
+
+    $this->actingAs($user)
+        ->get(route('unit-types.index'))
+        ->assertOk()
+        ->assertSee('page=2')
+        ->assertViewHas('types', fn ($types): bool => $types->count() === 15 && $types->total() === 16);
+});
+
 test('an owner can add a unit type with rent and an optional deposit', function () {
     [$user, $account] = unitTypeTestContext();
 

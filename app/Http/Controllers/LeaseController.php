@@ -76,14 +76,18 @@ class LeaseController extends Controller
         $lease->load([
             'tenant',
             'unit.property',
-            'invoices.lines',
-            'invoices.payments',
             'depositInvoice.payments',
         ]);
+
+        $invoices = $lease->invoices()
+            ->orderBy('id')
+            ->paginate(15, ['*'], 'invoices_page')
+            ->withQueryString();
 
         return view('leases.show', [
             'account' => $this->tenancy->requireAccount(),
             'lease' => $lease,
+            'invoices' => $invoices,
             'nextPeriod' => $lease->isActive() ? $schedule->nextPeriod($lease) : null,
             'depositInvoice' => $lease->depositInvoice,
             'depositLocked' => (float) ($lease->depositInvoice?->amount_paid ?? 0) > 0,

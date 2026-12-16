@@ -50,7 +50,7 @@
                 <x-stat-card :label="__('Properties')" :value="$propertiesCount" tone="indigo" />
                 <x-stat-card :label="__('Units')" :value="$unitsCount" tone="sky" />
                 <x-stat-card :label="__('Active tenants')" :value="$activeTenantsCount" tone="green" />
-                <x-stat-card :label="__('Users')" :value="$account->users->count()" tone="violet" />
+                <x-stat-card :label="__('Users')" :value="$usersCount" tone="violet" />
             </div>
 
             <div class="grid gap-5 xl:grid-cols-2">
@@ -61,8 +61,11 @@
                     </div>
 
                     <div class="p-6">
-                        <ul class="divide-y divide-slate-100 dark:divide-gray-800">
-                            @foreach ($account->users as $user)
+                        @if ($users->isEmpty())
+                            <p class="text-sm text-slate-500 dark:text-gray-400">{{ __('No users belong to this account.') }}</p>
+                        @else
+                            <ul class="divide-y divide-slate-100 dark:divide-gray-800">
+                                @foreach ($users as $user)
                                 <li class="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
                                     <div class="min-w-0">
                                         <p class="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ $user->name }}</p>
@@ -73,8 +76,13 @@
                                         {{ $user->role->label() }}
                                     </span>
                                 </li>
-                            @endforeach
-                        </ul>
+                                @endforeach
+                            </ul>
+                        @endif
+
+                        @if ($users->hasPages())
+                            <div class="mt-4 border-t border-slate-100 pt-4 dark:border-gray-800">{{ $users->links() }}</div>
+                        @endif
                     </div>
                 </section>
 

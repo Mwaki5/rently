@@ -86,22 +86,30 @@ class PropertyController extends Controller
 
         $account = $tenancy->requireAccount();
 
-        $property->load([
-            'units' => fn ($query) => $query->orderBy('name')->orderBy('id'),
-            'units.unitType',
-            'units.activeTenant',
+        $property->loadCount([
+            'units',
+            'units as vacant_units_count' => fn ($query) => $query->where('status', UnitStatus::Vacant),
+            'units as occupied_units_count' => fn ($query) => $query->where('status', UnitStatus::Occupied),
         ]);
 
+        $units = $property->units()
+            ->with(['unitType', 'activeTenant'])
+            ->orderBy('name')
+            ->orderBy('id')
+            ->paginate(15, ['*'], 'units_page')
+            ->withQueryString();
+
         $unitStats = [
-            'total' => $property->units->count(),
-            'vacant' => $property->units->filter(fn ($unit) => $unit->status === UnitStatus::Vacant)->count(),
-            'occupied' => $property->units->filter(fn ($unit) => $unit->status === UnitStatus::Occupied)->count(),
+            'total' => $property->units_count,
+            'vacant' => $property->vacant_units_count,
+            'occupied' => $property->occupied_units_count,
         ];
 
         return view('properties.show', [
             'account' => $account,
             'property' => $property,
             'unitStats' => $unitStats,
+            'units' => $units,
             'unitTypes' => $account->unitTypes()->orderBy('name')->get(),
         ]);
     }

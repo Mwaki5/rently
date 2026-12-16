@@ -661,6 +661,12 @@ property detail, units index and tenants index.
   The overlay marks the app shell inert while the new page is resolving. Form
   submissions do not open the overlay; their submit buttons are disabled after
   a valid submit to prevent duplicate submissions.
+- Resource index tables are server-paginated and render `links()`. Unit types
+  show 15 rows per page; property detail units use a named `units_page` paginator
+  (15 rows); lease invoice history uses `invoices_page` (15); invoice payment
+  history uses `payments_page` (15); admin account users use `users_page` (10).
+  Pagination limits row-action modals to the displayed page. Dashboard and
+  admin account "recent" panels remain bounded to four, five or six records.
 - Theme: Tailwind uses `darkMode: 'class'`. `x-theme-script` runs in the head of
   every layout, reads `localStorage.theme` (falling back to the OS preference) and
   toggles `.dark` on `<html>` before first paint. The app top bar has a
@@ -773,7 +779,8 @@ Coverage highlights:
   approve/suspend/reactivate, user list and impersonation/return (including
   audit rows and blocked nested/repeat impersonation).
 - Dashboard stats (properties, units, occupancy rate, expected rent, active
-  tenants), setup-guide trigger/examples/progress and cross-account exclusion.
+  tenants), setup-guide trigger/examples/progress, pagination links for resource
+  and detail lists, and cross-account exclusion.
 - Phone normalization unit tests.
 
 Feature tests use `RefreshDatabase`. Because the global scope fails closed, tests

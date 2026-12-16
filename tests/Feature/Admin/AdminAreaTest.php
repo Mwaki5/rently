@@ -88,6 +88,24 @@ test('a super admin can list every account and inspect another portfolio', funct
         ->assertSee('Alice Njoroge');
 });
 
+test('account detail paginates users with navigation links', function () {
+    [$admin, $account] = adminTestContext();
+
+    User::factory()->for($account)->count(11)->sequence(
+        fn ($sequence): array => [
+            'name' => 'Account User '.str_pad((string) ($sequence->index + 1), 2, '0', STR_PAD_LEFT),
+            'email' => 'account-user-'.($sequence->index + 1).'@example.test',
+        ],
+    )->create();
+
+    $this->actingAs($admin)
+        ->get(route('admin.accounts.show', $account))
+        ->assertOk()
+        ->assertSee('users_page=2')
+        ->assertViewHas('users', fn ($users): bool => $users->count() === 10 && $users->total() === 11)
+        ->assertViewHas('usersCount', 11);
+});
+
 test('a super admin can approve, suspend and reactivate an account', function () {
     [$admin, $account] = adminTestContext();
 

@@ -39,7 +39,7 @@
                     </button>
                 </div>
 
-                @if ($property->units->isEmpty())
+                @if ($units->total() === 0)
                     <div class="p-6">
                         <x-empty-state
                             :title="__('No units yet')"
@@ -73,7 +73,7 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 dark:divide-gray-800">
-                                @foreach ($property->units as $unit)
+                                @foreach ($units as $unit)
                                     <tr class="transition hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
                                         <td class="whitespace-nowrap px-6 py-4">
                                             <div class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ $unit->name }}</div>
@@ -117,6 +117,10 @@
                             </tbody>
                         </table>
                     </div>
+
+                    @if ($units->hasPages())
+                        <div class="border-t border-slate-100 px-6 py-4 dark:border-gray-800">{{ $units->links() }}</div>
+                    @endif
                 @endif
             </section>
 
@@ -146,7 +150,7 @@
         ])
     </x-form-modal>
 
-    @foreach ($property->units as $unit)
+    @foreach ($units as $unit)
         <x-form-modal
             :name="'unit-edit-'.$unit->id"
             :title="__('Edit unit')"

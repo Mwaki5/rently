@@ -139,7 +139,7 @@
                     </a>
                 </div>
 
-                @if ($invoice->payments->isEmpty())
+                @if ($payments->isEmpty())
                     <div class="px-5 py-8 text-center text-sm text-slate-500 dark:text-gray-400 sm:px-6">
                         {{ __('No payments have been recorded for this invoice.') }}
                     </div>
@@ -160,7 +160,7 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 dark:divide-gray-800">
-                                @foreach ($invoice->payments->sortBy('id') as $payment)
+                                @foreach ($payments as $payment)
                                     <tr @class(['opacity-60' => $payment->isVoided() || $payment->isFailed()])>
                                         <td class="px-5 py-4 sm:px-6">
                                             <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ $payment->number }}</div>
@@ -210,6 +210,10 @@
                             </tbody>
                         </table>
                     </div>
+
+                    @if ($payments->hasPages())
+                        <div class="border-t border-slate-100 px-6 py-4 dark:border-gray-800">{{ $payments->links() }}</div>
+                    @endif
                 @endif
             </div>
         </div>
@@ -304,7 +308,7 @@
         </x-form-modal>
     @endcan
 
-    @foreach ($invoice->payments as $payment)
+    @foreach ($payments as $payment)
         @if (! $payment->isVoided())
             <x-form-modal
                 :name="'payment-void-'.$payment->id"
