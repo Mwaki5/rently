@@ -1,0 +1,376 @@
+# Rently — Feature Guide for New Developers
+
+This guide explains **how each feature works, where it lives, and which conventions to copy** when you build the next one. It is the beginner's companion to [`IMPLEMENTATION.md`](IMPLEMENTATION.md), which records the exact schema, rules and test coverage.
+
+Read this top to bottom once. After that, use sections 5 and 7 as reference while you build.
+
+---
+
+## Contents
+
+1. [The mental model](#1-the-mental-model)
+2. [Folder map](#2-folder-map)
+3. [The request lifecycle](#3-the-request-lifecycle)
+4. [The tenancy layer](#4-the-tenancy-layer)
+5. [Feature by feature](#5-feature-by-feature)
+6. [Conventions you must copy](#6-conventions-you-must-copy)
+7. [Recipe: adding a new feature](#7-recipe-adding-a-new-feature)
+8. [Traps that will bite you](#8-traps-that-will-bite-you)
+9. [Reading order](#9-reading-order)
+
+---
+
+## 1. The mental model
+
+Rently is **one Laravel application serving many rental businesses (accounts)**. Every business shares the same tables, but every row carries an `account_id`. A **global scope** silently adds `where account_id = <current>` to every query, so one owner can never read another owner's data.
+
+On top of that sits a small domain layer in `app/Support` that performs multi-step and money-related work inside database transactions. Controllers stay thin: they validate, authorize, call that layer, and redirect.
+
+```
+Browser
+  → Route (routes/web.php)
+  → Middleware (auth, verified, role, account.active)
+  → Controller
+  → FormRequest (validate + authorize)
+  → Policy (row-level permission)
+  → Support service (business logic, DB::transaction)
+  → Model / Eloquent (global account scope)
+  → Blade view (+ Alpine)
+  → Redirect with flash message
+```
+
+---
+
+## 2. Folder map
+
+| Path | What it holds | Rule of thumb |
+|---|---|---|
+| `routes/web.php` | Every URL in the app | All owner URLs live inside one middleware group |
+| `app/Http/Controllers` | Thin orchestrators, one per resource | No business maths here |
+| `app/Http/Requests` | Validation + authorization for one action | `StoreX`, `UpdateX`, `EndX`, `VoidX` |
+| `app/Http/Middleware` | Route gates (`role`, `account.active`, `not-impersonating`) | Cross-cutting checks only |
+| `app/Models` | Tables, relations, casts, small read helpers (`balance()`) | No writes that span several models |
+| `app/Models/Scopes`, `app/Models/Concerns` | The tenancy safety net | Add `BelongsToAccount` to every tenant-owned model |
+| `app/Policies` | "May this user touch this row?" | Always compare `account_id` |
+| `app/Enums` | Fixed vocabularies stored as strings | Add `label()` for UI text |
+| `app/Support` | The real business logic (ledger, issuance, lifecycle, tenancy) | Anything with money or multiple writes |
+| `database/migrations` | Schema history | One table per migration |
+| `database/factories` | Test and demo data with named states | `forTenant()`, `withDeposit()`, `ended()` |
+| `resources/views` | Blade screens, shared `components/`, and `pdf/` | One folder per resource |
+| `tests/Feature` | HTTP-level behaviour tests | Mirror the view folders |
+
+---
+
+## 3. The request lifecycle
+
+### Reading a list — `GET /properties`
+
+1. `routes/web.php` matches the owner group: `auth`, `verified`, `role:owner`, `account.active`.
+2. `PropertyController@index` calls `Gate::authorize('viewAny', Property::class)`.
+3. It asks `Tenancy` for the current account and queries **through the relation**: `$account->properties()->withCount(...)->paginate(9)`.
+4. It returns `view('properties.index', [...])` with only the data the page needs.
+5. Blade renders `<x-app-layout>`, the header, the table or empty state, and the create/edit modals.
+
+### Writing a record — `POST /properties`
+
+1. `StorePropertyRequest` runs first. `authorize()` consults the policy, `prepareForValidation()` trims input, `rules()` declares what is allowed.
+2. The controller creates through the relation:
+
+   ```php
+   $property = $tenancy->requireAccount()
+       ->properties()
+       ->create($request->validated());
+   ```
+
+   Creating through the relation means `account_id` cannot be forged by the browser.
+3. It redirects with `->with('success', 'Property created.')`, rendered by `x-flash-message` in the layout.
+
+That shape — **validate → authorize → write through the account relation → redirect with a flash** — is the pattern for every simple CRUD feature.
+
+---
+
+## 4. The tenancy layer
+
+Three files make cross-account leakage nearly impossible.
+
+### `app/Support/Tenancy.php`
+
+Answers "which account am I working in?". For a web request it reads the signed-in user's `account_id`. Console commands, seeders, queued jobs, tests and provider callbacks have no session, so they must say so explicitly:
+
+```php
+app(Tenancy::class)->runFor($account, function () {
+    // every query here is scoped to $account
+});
+```
+
+`runFor()` restores the previous context even when the callback throws.
+
+### `app/Models/Scopes/AccountScope.php`
+
+Every query on a tenant-owned model gets `where account_id = <current>`. If there is no context it **throws** `TenantNotResolvedException` rather than returning everything. That is deliberate: a missing context is a bug, not permission.
+
+### `app/Models/Concerns/BelongsToAccount.php`
+
+One `use` statement gives a model three things:
+
+1. the global scope,
+2. `account_id` auto-filled on create,
+3. an `account()` relation.
+
+Applied to: `Property`, `Unit`, `Tenant`, `Lease`, `Invoice`, `InvoiceLine`, `Payment`. **Not** applied to `Account` or `User`, which define accounts.
+
+### Why another account's record is a 404
+
+Route model binding runs a scoped query, so the row is invisible, Laravel throws `ModelNotFoundException`, and the response is 404. You rarely need to write that check yourself. See [`IMPLEMENTATION.md` §3](IMPLEMENTATION.md#3-multitenancy-and-security-model) for the full security model.
+
+---
+
+## 5. Feature by feature
+
+### 5.1 Authentication, roles and areas
+
+**Files:** `app/Enums/UserRole.php`, `app/Http/Requests/Auth/{LoginRequest,RegisterRequest}.php`, `app/Http/Controllers/Auth/*`, `app/Http/Middleware/{EnsureUserHasRole,EnsureAccountIsActive,PreventImpersonation}.php`.
+
+- Three roles: `owner`, `tenant`, `super_admin`.
+- One login form accepts **email or phone**; `LoginRequest` normalises the identifier through `App\Support\PhoneNumber`.
+- `EnsureUserHasRole` sends a signed-in user who reaches the wrong area back to `User::homeRouteName()` instead of showing a dead end.
+- `EnsureAccountIsActive` blocks suspended accounts.
+- Registration creates an `Account` in a pending state; a super-admin approves it.
+
+### 5.2 Properties
+
+**Files:** `PropertyController`, `StorePropertyRequest` / `UpdatePropertyRequest`, `PropertyPolicy`, `Property`, `views/properties/{index,create,edit,show,partials/form}`.
+
+- `index` lists properties with unit counts; `show` is the property page that also hosts the **unit** modals.
+- Create and edit use modals dispatched with `$dispatch('open-modal', 'property-create')`.
+- Deleting soft-deletes the property **and** its units in one transaction, and is refused while an active tenancy exists:
+
+  ```php
+  if ($property->tenants()->active()->exists()) {
+      return back()->with('error', 'End the active tenancies before deleting this property.');
+  }
+  ```
+
+### 5.3 Units
+
+**Files:** `UnitController`, unit requests and policy, `views/units/*`, plus unit modals inside `properties/show`.
+
+Two route entries, because a unit is both "all units" and "a unit of a property":
+
+```php
+Route::get('units', [UnitController::class, 'index'])->name('units.index');
+Route::resource('properties.units', UnitController::class)->scoped()->except(['index', 'show']);
+```
+
+`->scoped()` makes `/properties/5/units/9` verify that unit 9 belongs to property 5 (and, through the global scope, to your account). `Unit.status` is `vacant` / `occupied` and is maintained by the tenant lifecycle, never edited by hand.
+
+### 5.4 Tenants and the tenancy lifecycle
+
+**Files:** `TenantController`, `StoreTenantRequest` / `UpdateTenantRequest` / `EndTenantRequest`, `TenantPolicy`, `Tenant`, **`app/Support/TenantLifecycle.php`**, `views/tenants/*`.
+
+This is the first place where one click performs several writes, so the logic lives in a service. `TenantLifecycle::create()` runs inside `DB::transaction`:
+
+```
+lock the chosen unit → check it is vacant and has no active tenant/lease
+→ create the Tenant (status active, rent defaults to the unit rent)
+→ mark the unit occupied
+→ create the Lease (starts_on = move_in_date)
+→ issue the deposit invoice (when deposit > 0)
+→ issue the first month rent invoice
+```
+
+`end()` reverses it: release the unit, set the tenant to `ended` with a `move_out_date`, close the lease, record damages and compute the refund. `update()` is the delicate one — changing the unit or rent must keep the tenant row, the unit status and the active lease in agreement. `Tenant.unit_id`, `Tenant.status` and `Tenant.monthly_rent` are a **current-state projection** of the lease, not the source of truth.
+
+`delete()` refuses once invoices exist, because financial records outlive people records.
+
+### 5.5 Leases and billing
+
+**Files:** `LeaseController`, lease requests, `LeasePolicy`, `Lease`, **`InvoiceIssuer`**, **`LeaseManager`**, **`RentSchedule`**, `views/leases/{index,show}`.
+
+`leases/show` is the cockpit: terms, deposit position, invoice list, and actions (issue next rent, edit terms, end lease, record refund).
+
+`InvoiceIssuer` owns all invoice creation:
+
+| Method | When it runs | Behaviour |
+|---|---|---|
+| `issueDeposit($lease)` | Tenant created, deposit changed | Idempotent; voids the invoice if the deposit becomes 0 |
+| `issueFirstMonthRent($lease)` | Tenant created | Full month, due on move-in |
+| `issueNextRent($lease)` | Owner clicks "Issue next rent" | Latest `period_start` + 1 month; refuses duplicates and ended leases |
+| `syncDepositInvoice($lease)` | Lease terms edited | Refuses to change a deposit that already has money |
+
+Numbering is per account and produced under an account row lock:
+
+```php
+Account::query()->lockForUpdate()->findOrFail($accountId);
+$serial = (int) Invoice::query()->where('account_id', $accountId)->max('serial') + 1;
+// INV-0001, INV-0002 …
+```
+
+Payments use the same trick for `RCT-0001`. Without the lock, two simultaneous writes can choose the same number.
+
+### 5.6 Invoices
+
+**Files:** `InvoiceController`, `VoidInvoiceRequest`, `InvoicePolicy`, `Invoice`, `InvoiceLine`, `views/invoices/show`, `views/pdf/invoice`.
+
+An invoice stores a cached `amount_paid` and a `status` (`issued` / `partial` / `paid` / `void`). "Overdue" is **derived**, never stored:
+
+```php
+$invoice->status->isOpen() && $invoice->due_on->isBefore(today()) && $invoice->balance() > 0
+```
+
+Voiding is only allowed while `amount_paid = 0` **and** there are no pending collections — a voided invoice that once held money would leave an unexplained gap in the ledger. PDFs are produced by `PdfRenderer` (dompdf) from the same data the screen shows.
+
+### 5.7 Payments
+
+**Files:** `PaymentController`, `StorePaymentRequest`, `StoreTenantPaymentRequest`, `VoidPaymentRequest`, `PaymentPolicy`, `Payment`, **`app/Support/InvoiceLedger.php`**, `views/payments/index`, the payment modal in `invoices/show`, `views/pdf/receipt`.
+
+The owner's happy path is: **pick a tenant → enter the amount → see the maths → confirm.**
+
+1. `PaymentController@index` builds the picker from open balances:
+
+   ```php
+   Invoice::query()->open()
+       ->selectRaw('tenant_id, sum(total_amount - amount_paid) as outstanding')
+       ->groupBy('tenant_id')
+       ->havingRaw('sum(total_amount - amount_paid) > 0')
+       ->pluck('outstanding', 'tenant_id');
+   ```
+
+2. The modal pre-fills the amount, and Alpine shows **Outstanding** and **After this payment** live.
+3. `POST /payments` calls `InvoiceLedger::recordForTenant($tenant, $attributes)`, which:
+   - locks the tenant's open invoices,
+   - rejects a tenant with nothing open,
+   - rejects overpayment,
+   - applies the money **oldest due first**, creating one settled receipt per invoice,
+   - recalculates each invoice.
+4. The flash message names the cleared invoices: *"Payment recorded and applied to INV-0002, INV-0003."*
+
+The ledger is also the seam for future M-Pesa and bank collection:
+
+| Method | Purpose |
+|---|---|
+| `recordPayment` / `recordForTenant` | Owner-entered money: `manual` + `settled` |
+| `createPending` | Provider collection; reserves balance, does **not** change the invoice |
+| `settle` / `fail` | Provider callback confirms or abandons |
+| `voidPayment` | Never deletes — sets `voided_at`, then recalculates |
+| `recalculate` | Single source of truth for `amount_paid` and `status` |
+
+Only **settled, non-void** payments count. Pending ones merely *reserve* the balance so the same money cannot be claimed twice. Provider callbacks arrive without a session, so wrap them:
+
+```php
+app(Tenancy::class)->runFor($account, fn () => $ledger->settle($payment, $reference, $payload));
+```
+
+### 5.8 Deposits and refunds
+
+**Files:** `DepositSettlement`, `RecordRefundRequest`, `EndLeaseRequest`, `EndTenantRequest`.
+
+The rule in one line: **refund = max(deposit actually collected − damages, 0)**. Damages beyond the deposit are exposed as `uncoveredDamages()` rather than turned into a debt. The deposit locks once the first payment lands, and `hasRefundBeenPaid()` prevents paying a refund twice.
+
+### 5.9 Dashboard, admin area, public site
+
+- `DashboardController` is an invokable single-action controller. It aggregates counts, occupancy, expected versus collected rent, outstanding balances and deposits held.
+- `app/Http/Controllers/Admin/*` sits under `/admin` behind `role:super_admin` and `not-impersonating`. Impersonation stores a session marker, and `PreventImpersonation` blocks admin routes while it is active.
+- `resources/views/welcome.blade.php` is self-contained (no database queries) with a theme toggle and auth-aware calls to action.
+
+---
+
+## 6. Conventions you must copy
+
+### PHP
+
+- Curly braces always; constructor property promotion; explicit parameter and return types.
+- `#[Fillable([...])]` on models rather than a `$fillable` property.
+- Model helpers must not lazy-load — `Model::preventLazyLoading()` is enabled outside production. Use `relationLoaded('x') ? $this->x : $this->x()->first()`, and eager load in controllers.
+- Qualify columns inside scopes: `$query->qualifyColumn('status')`. `HasManyThrough` joins tables that share column names.
+- Money: `decimal(12,2)` columns, `'decimal:2'` casts, and `round((float) $value, 2)` before comparing. Never compare floats directly.
+- Multi-step writes: a class in `app/Support`, `DB::transaction`, `lockForUpdate()` on rows you read-then-write, and `ValidationException::withMessages([...])` for business-rule failures (these render as normal field errors).
+- Fixed vocabularies are backed enums with `label()`; derive transient state ("overdue") with a method instead of storing it.
+
+### HTTP
+
+- Owner routes belong inside the single middleware group; use `->scoped()` on nested resources.
+- One FormRequest per writing action. `authorize()` delegates to a policy, `prepareForValidation()` trims and normalises, and any ID from the browser uses `Rule::exists(...)->where('account_id', ...)`.
+- Controllers: `Gate::authorize` → `$tenancy->requireAccount()` → write via the account relation → `redirect()->route(...)->with('success'|'error', ...)`.
+- One policy method per ability (`viewAny`, `view`, `create`, `update`, `delete`) plus domain abilities such as `recordPayment`, `void`, `refund`.
+
+### Blade and UI
+
+- `<x-app-layout>`, `<x-page-header>`, `<x-stat-card>`, `<x-empty-state>`, `<x-form-modal>`.
+- Modals open with `x-on:click="$dispatch('open-modal', 'name')"`. The form uses `<x-form-modal :show="old('_modal') === 'name'">` and a hidden `<input type="hidden" name="_modal" value="name">` so a validation error reopens the same modal with the user's input.
+- Required fields use `<x-input-label ... required />`, which renders the red asterisk.
+- Every colour has a `dark:` twin, and every user-facing string goes through `__()`.
+- Secondary table columns are hidden on small screens. Check 320–375 px before calling a layout done.
+
+### Tests (Pest)
+
+- Feature tests only for behaviour. `RefreshDatabase` is applied to `tests/Feature` in `tests/Pest.php`.
+- `User::factory()->create()` also creates an account, so `Account::findOrFail($user->account_id)` is the usual setup.
+- Prefer factory states (`forTenant`, `forUnit`, `forLease`, `withDeposit`, `ended`) over hand-built rows.
+- Every feature needs: the happy path, a validation failure, a cross-account 404, and role denial.
+
+---
+
+## 7. Recipe: adding a new feature
+
+Example: **maintenance requests**. The order matters less than the completeness; each step is small and testable.
+
+```powershell
+php artisan make:migration create_maintenance_requests_table --no-interaction
+php artisan make:model MaintenanceRequest -mf --no-interaction
+php artisan make:policy MaintenanceRequestPolicy --model=MaintenanceRequest --no-interaction
+php artisan make:request StoreMaintenanceRequest --no-interaction
+php artisan make:controller MaintenanceRequestController --resource --no-interaction
+php artisan make:test MaintenanceRequestTest --pest --no-interaction
+```
+
+1. **Migration** — `account_id` foreign key, `unit_id` foreign key, the fields, timestamps, and an index starting with `account_id`.
+2. **Model** — `use BelongsToAccount;`, relations (`unit()`; `account()` comes free), casts (status enum, dates), and a `scopeOpen(Builder $query)` that qualifies columns.
+3. **Factory** — sensible defaults plus a `forUnit(Unit $unit)` state that also sets `account_id`.
+4. **Relations** — add `maintenanceRequests()` to `Account` and `Unit` only if you will query through them.
+5. **Enum** — `MaintenanceStatus` with `label()` when the status set is fixed.
+6. **Policy** — `viewAny` and `create` require `isOwner() && account_id !== null`; `view`, `update` and `delete` compare `account_id`.
+7. **FormRequest** — trim in `prepareForValidation()`, validate with account-scoped `Rule::exists`, and add a `messages()` entry for a friendly error.
+8. **Controller** — `index` queries `$account->maintenanceRequests()->with('unit.property')->paginate(...)`; `store` creates through the relation; `destroy` checks business rules before deleting.
+9. **Service** — only if one action writes more than one row (for example, closing a request also creates an invoice). Put it in `app/Support` and wrap it in `DB::transaction`.
+10. **Routes** — inside the existing owner group:
+
+    ```php
+    Route::resource('maintenance', MaintenanceRequestController::class)->except('show');
+    ```
+
+11. **Views** — copy the structure of `properties/index` and its modal. Add a nav entry in `layouts/navigation.blade.php`; `x-sidebar-link` has a default icon, so an unknown icon name still renders.
+12. **Tests** — happy path, validation error, cross-account 404, tenant-role redirect, and the business-rule failure.
+13. **Finish** — `vendor/bin/pest --compact`, `vendor/bin/pint --dirty --format agent`, `php artisan view:cache`, `npm.cmd run build`, then append the change to [`IMPLEMENTATION.md`](IMPLEMENTATION.md).
+
+Steps 1–8 are the same checklist as [`IMPLEMENTATION.md` §10](IMPLEMENTATION.md#10-how-to-add-a-new-tenant-owned-model); this version adds the UI and verification steps.
+
+---
+
+## 8. Traps that will bite you
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `TenantNotResolvedException` | Query ran outside a request context | Wrap in `Tenancy::runFor($account, ...)` |
+| Lazy-loading violation in tests | `preventLazyLoading()` is on | Add `->with([...])` in the controller |
+| "column reference `status` is ambiguous" | `HasManyThrough` join and an unqualified scope | `$query->qualifyColumn('status')` |
+| Duplicate invoice or receipt numbers | Number generated without a lock | `Account::lockForUpdate()` before `max('serial')` |
+| Payment exceeds the balance | You used `balance()` instead of the pending-aware balance | Let `InvoiceLedger` validate |
+| Modal does not reopen on error | Missing `_modal` input or `:show` binding | Follow the `x-form-modal` usage exactly |
+| Another account's data appears | Raw ID with `Model::query()` | Query through `$account->relation()` or use route binding |
+| Stale UI after a Blade change | Compiled views | `php artisan view:cache` (or `view:clear`) |
+| Data looks empty in a seeder or job | No tenancy context | `runFor($account, ...)` inside the seeder or job |
+
+---
+
+## 9. Reading order
+
+1. `routes/web.php` — the whole surface area in about 80 lines.
+2. `app/Support/Tenancy.php`, `app/Models/Scopes/AccountScope.php`, `app/Models/Concerns/BelongsToAccount.php` — the safety net.
+3. `app/Http/Controllers/PropertyController.php` + `StorePropertyRequest` + `PropertyPolicy` — the canonical CRUD shape.
+4. `app/Support/TenantLifecycle.php` — how multi-step domain logic is written.
+5. `app/Support/InvoiceIssuer.php`, then `app/Support/InvoiceLedger.php` — how money is created and moved.
+6. `app/Http/Controllers/PaymentController.php` + `resources/views/payments/index.blade.php` — the most product-like flow.
+7. `tests/Feature/Payments/PaymentLedgerTest.php` — how behaviour is proven.
+
+For schema, rules and per-milestone coverage, continue with [`IMPLEMENTATION.md`](IMPLEMENTATION.md).

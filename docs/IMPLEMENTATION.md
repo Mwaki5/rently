@@ -5,6 +5,9 @@ property/rental management system. It is intended to be the reference for future
 milestones, so it explains **why** things are built the way they are, not just what
 exists today.
 
+For a beginner-friendly walkthrough of how each feature works and how to add a new
+one, see [`FEATURE_GUIDE.md`](FEATURE_GUIDE.md).
+
 Last updated: 2026-12-15
 
 ---
