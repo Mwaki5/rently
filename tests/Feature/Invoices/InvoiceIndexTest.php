@@ -3,6 +3,7 @@
 use App\Models\Account;
 use App\Models\Invoice;
 use App\Models\Lease;
+use App\Models\Payment;
 use App\Models\Property;
 use App\Models\Tenant;
 use App\Models\Unit;
@@ -50,4 +51,39 @@ test('owners can search invoices by number or tenant without seeing another acco
         ->assertOk()
         ->assertSee($invoice->number)
         ->assertDontSee('INV-FOREIGN-0042');
+});
+
+test('invoice and receipt download links skip the page loading overlay', function () {
+    $account = Account::factory()->create();
+    $user = User::factory()->for($account)->create();
+    $property = Property::factory()->for($account)->create();
+    $unitType = UnitType::factory()->forAccount($account)->create();
+    $unit = Unit::factory()->forProperty($property)->ofType($unitType)->create();
+    $tenant = Tenant::factory()->forUnit($unit)->create();
+    $lease = Lease::factory()->forTenant($tenant)->forUnit($unit)->create();
+    $invoice = Invoice::factory()->forLease($lease)->create([
+        'account_id' => $account->id,
+        'tenant_id' => $tenant->id,
+    ]);
+    $payment = Payment::factory()->forInvoice($invoice)->create();
+
+    $invoiceUrl = e(route('invoices.pdf', $invoice));
+    $receiptUrl = e(route('payments.receipt', $payment));
+
+    $invoiceHtml = $this->actingAs($user)
+        ->get(route('invoices.show', $invoice))
+        ->assertOk()
+        ->getContent();
+
+    expect($invoiceHtml)
+        ->toMatch('/<a\b(?=[^>]*href="'.preg_quote($invoiceUrl, '/').'")(?=[^>]*data-no-page-loading)[^>]*>/s')
+        ->toMatch('/<a\b(?=[^>]*href="'.preg_quote($receiptUrl, '/').'")(?=[^>]*data-no-page-loading)[^>]*>/s');
+
+    $paymentsHtml = $this->actingAs($user)
+        ->get(route('payments.index'))
+        ->assertOk()
+        ->getContent();
+
+    expect($paymentsHtml)
+        ->toMatch('/<a\b(?=[^>]*href="'.preg_quote($receiptUrl, '/').'")(?=[^>]*data-no-page-loading)[^>]*>/s');
 });

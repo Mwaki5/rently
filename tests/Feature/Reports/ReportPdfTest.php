@@ -327,10 +327,15 @@ test('every index page links to its report and keeps the active filters', functi
     ];
 
     foreach ($pages as [$indexRoute, $indexFilters, $reportRoute, $reportFilters]) {
-        $this->actingAs($user)
+        $url = e(route($reportRoute, $reportFilters));
+
+        $html = $this->actingAs($user)
             ->get(route($indexRoute, $indexFilters))
             ->assertOk()
             ->assertSee('Download PDF')
-            ->assertSee(e(route($reportRoute, $reportFilters)), false);
+            ->assertSee($url, false)
+            ->getContent();
+
+        expect($html)->toMatch('/<a\b(?=[^>]*href="'.preg_quote($url, '/').'")(?=[^>]*data-no-page-loading)[^>]*>/s');
     }
 });

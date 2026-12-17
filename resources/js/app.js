@@ -67,6 +67,12 @@ document.addEventListener('click', (event) => {
         return;
     }
 
+    // PDF and receipt endpoints answer with Content-Disposition: attachment, so
+    // the browser never navigates and pageshow would never hide this overlay.
+    if (/\/(pdf|receipt)$/i.test(destination.pathname)) {
+        return;
+    }
+
     if (destination.pathname === window.location.pathname && destination.search === window.location.search && destination.hash !== '') {
         return;
     }

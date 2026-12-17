@@ -7,6 +7,7 @@
             >
                 <a
                     href="{{ route('invoices.report', array_filter(['status' => $status, 'q' => $search], fn ($value): bool => $value !== null && $value !== '')) }}"
+                    data-no-page-loading
                     class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
                 >
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
