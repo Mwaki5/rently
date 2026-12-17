@@ -218,6 +218,8 @@ The invoice history on a lease page is paginated 15 per page with links. Invoice
 payment history on the invoice page is also paginated 15 per page; the matching
 void-payment modals are rendered only for the current page.
 
+The lease list has a **From / To** date range filter that matches the lease start date (`starts_on`). A lease starting on the boundary day is included, only a `From` or only a `To` may be supplied, and malformed dates are ignored rather than emptying the list.
+
 `InvoiceIssuer` owns all invoice creation:
 
 | Method | When it runs | Behaviour |
@@ -252,11 +254,15 @@ Voiding is only allowed while `amount_paid = 0` **and** there are no pending col
 
 After a refund is recorded, a settled deposit payment can no longer be voided, because that would make the recorded refund exceed the deposit held.
 
+The invoice list combines status tabs, search, and a **From / To** date range filter on `issued_on`. The range is inclusive and survives paging, status changes, searches and the PDF download; invalid dates are ignored instead of returning an empty list.
+
 ### 5.8 Payments
 
 **Files:** `PaymentController`, `StorePaymentRequest`, `StoreTenantPaymentRequest`, `VoidPaymentRequest`, `PaymentPolicy`, `Payment`, **`app/Support/InvoiceLedger.php`**, `views/payments/index`, the payment modal in `invoices/show`, `views/pdf/receipt`.
 
 The owner's happy path is: **pick a tenant → enter the amount → see the maths → confirm.**
+
+The payments ledger filters by status tabs, channel, search, and a **From / To** date range on `paid_on`. The range stays active while switching status, channel, search or downloading the PDF report; invalid dates are ignored.
 
 1. `PaymentController@index` builds the picker from open invoice balances less pending collections, so the displayed amount matches the ledger's available balance:
 
@@ -327,12 +333,13 @@ Every list page — properties, unit types, units, tenants, leases, invoices and
 | Invoices | `GET /invoices/pdf` (`invoices.report`) | Number, tenant/unit, issued/due dates, status, total/paid/balance |
 | Payments | `GET /payments/pdf` (`payments.report`) | Receipt, date, tenant, method/channel, reference, status, amount |
 
-- **Filters carry over.** The button builds its link from the current query string: `q` on every list, `status` on leases/invoices/payments, and `channel` on payments. Invalid filter values are ignored (the report falls back to everything) so an old bookmark cannot produce a misleading empty report.
+- **Filters carry over.** The button builds its link from the current query string: `q` on every list, `status` on leases/invoices/payments, `channel` on payments, and `from` / `to` date ranges on leases (`starts_on`), invoices (`issued_on`) and payments (`paid_on`). Invalid filter values, including malformed dates, are ignored (the report falls back to everything) so an old bookmark cannot produce a misleading empty report. When a date range is active, the report header lists the From/To dates and the rows are limited to that range.
 - **Files are dated snapshots.** The download name includes the resource and the generation date, for example `invoices-report-2026-12-17.pdf`. A report reflects the data at the moment it was generated; it is not stored on the server.
 - **Layout.** Each report shares the same parts: account name and title, generated timestamp, filter chips, a summary row of counts or money totals, the data table, and a footer. Amounts use `App\Support\Money::format()` so they render identically on hosts without the `intl` extension.
+- **Downloads do not trigger the loading overlay.** Every PDF/receipt anchor carries `data-no-page-loading`, and `resources/js/app.js` also skips same-origin URLs ending in `/pdf` or `/receipt`. Those endpoints answer with `Content-Disposition: attachment` and the browser never navigates, so without this the full-page overlay would stay open forever.
 - **Isolation.** The queries start from `$account->...()`, exactly like the list pages, so another account's rows can never appear. Guests are redirected to login, and tenant-role users are sent back to their own area by the owner middleware.
 - **Files.** `PdfRenderer` exposes one `...Report()` method per resource and a shared private `report()` helper. The Blade templates live in `resources/views/pdf/reports/` and share `partials/header`, `partials/summary`, `partials/styles` and `partials/footer`. Every relation the template touches is eager-loaded because `Model::preventLazyLoading()` is enabled outside production; lease reports also load the deposit invoice before calling `depositHeld()`.
-- **Tests.** `tests/Feature/Reports/ReportPdfTest.php` renders all seven reports, checks the PDF content type and dated filename, proves another account's data is absent, exercises search/status/channel filters and invalid values, covers an empty account, and confirms every index button keeps the active filters.
+- **Tests.** `tests/Feature/Reports/ReportPdfTest.php` renders all seven reports, checks the PDF content type and dated filename, proves another account's data is absent, exercises search/status/channel/date filters and invalid values, covers an empty account, and confirms every index button keeps the active filters. Index pages also have matching feature tests for date range filtering in `InvoiceIndexTest`, `PaymentLedgerTest` and `LeaseBillingTest`.
 
 ---
 

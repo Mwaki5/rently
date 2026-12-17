@@ -10,6 +10,7 @@ use App\Models\Invoice;
 use App\Support\InvoiceLedger;
 use App\Support\PdfRenderer;
 use App\Support\Tenancy;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,9 +31,11 @@ class InvoiceController extends Controller
 
         $account = $this->tenancy->requireAccount();
         $status = $this->validStatus($request);
+        $from = $this->validDate($request, 'from');
+        $to = $this->validDate($request, 'to');
         $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
 
-        $invoices = $this->filteredInvoices($account, $status, $search)
+        $invoices = $this->filteredInvoices($account, $status, $search, $from, $to)
             ->orderByDesc('issued_on')
             ->orderByDesc('id')
             ->paginate(20)
@@ -43,6 +46,8 @@ class InvoiceController extends Controller
             'invoices' => $invoices,
             'search' => $search,
             'status' => $status,
+            'from' => $from,
+            'to' => $to,
         ]);
     }
 
@@ -55,14 +60,16 @@ class InvoiceController extends Controller
 
         $account = $this->tenancy->requireAccount();
         $status = $this->validStatus($request);
+        $from = $this->validDate($request, 'from');
+        $to = $this->validDate($request, 'to');
         $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
 
-        $invoices = $this->filteredInvoices($account, $status, $search)
+        $invoices = $this->filteredInvoices($account, $status, $search, $from, $to)
             ->orderByDesc('issued_on')
             ->orderByDesc('id')
             ->get();
 
-        return $pdf->invoicesReport($account, $invoices, $search, $status);
+        return $pdf->invoicesReport($account, $invoices, $search, $status, $from, $to);
     }
 
     private function validStatus(Request $request): ?string
@@ -73,15 +80,33 @@ class InvoiceController extends Controller
     }
 
     /**
+     * Accept only strict YYYY-MM-DD dates; anything else is ignored.
+     */
+    private function validDate(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $date !== false && $date->format('Y-m-d') === $value ? $value : null;
+    }
+
+    /**
      * @return Builder<Invoice>
      */
-    private function filteredInvoices(Account $account, ?string $status, string $search): Builder
+    private function filteredInvoices(Account $account, ?string $status, string $search, ?string $from = null, ?string $to = null): Builder
     {
         $searchPattern = '%'.mb_strtolower($search).'%';
 
         return $account->invoices()->getQuery()
             ->with(['tenant', 'lease.unit.property'])
             ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->when($from !== null, fn ($query) => $query->whereDate('issued_on', '>=', $from))
+            ->when($to !== null, fn ($query) => $query->whereDate('issued_on', '<=', $to))
             ->when($search !== '', function ($query) use ($searchPattern): void {
                 $query->where(function ($query) use ($searchPattern): void {
                     $query->whereRaw('LOWER(number) LIKE ?', [$searchPattern])

@@ -87,3 +87,50 @@ test('invoice and receipt download links skip the page loading overlay', functio
     expect($paymentsHtml)
         ->toMatch('/<a\b(?=[^>]*href="'.preg_quote($receiptUrl, '/').'")(?=[^>]*data-no-page-loading)[^>]*>/s');
 });
+
+test('the invoice list filters by issue date range', function () {
+    $account = Account::factory()->create();
+    $user = User::factory()->for($account)->create();
+    $property = Property::factory()->for($account)->create();
+    $unitType = UnitType::factory()->forAccount($account)->create();
+    $unit = Unit::factory()->forProperty($property)->ofType($unitType)->create();
+    $tenant = Tenant::factory()->forUnit($unit)->create();
+    $lease = Lease::factory()->forTenant($tenant)->forUnit($unit)->create();
+
+    $januaryInvoice = Invoice::factory()->forLease($lease)->create([
+        'account_id' => $account->id,
+        'tenant_id' => $tenant->id,
+        'number' => 'INV-JAN-0001',
+        'issued_on' => '2026-01-10',
+    ]);
+    $februaryInvoice = Invoice::factory()->forLease($lease)->create([
+        'account_id' => $account->id,
+        'tenant_id' => $tenant->id,
+        'number' => 'INV-FEB-0002',
+        'issued_on' => '2026-02-10',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('invoices.index', ['from' => '2026-02-01', 'to' => '2026-02-28']))
+        ->assertOk()
+        ->assertSee($februaryInvoice->number)
+        ->assertDontSee($januaryInvoice->number);
+
+    $this->actingAs($user)
+        ->get(route('invoices.index', ['to' => '2026-01-31']))
+        ->assertOk()
+        ->assertSee($januaryInvoice->number)
+        ->assertDontSee($februaryInvoice->number);
+
+    $this->actingAs($user)
+        ->get(route('invoices.index', ['from' => '2026-01-01', 'to' => '2026-02-28']))
+        ->assertOk()
+        ->assertSee('value="2026-01-01"', false)
+        ->assertSee('value="2026-02-28"', false);
+
+    $this->actingAs($user)
+        ->get(route('invoices.index', ['from' => 'bogus', 'to' => '2026-02-30']))
+        ->assertOk()
+        ->assertSee($januaryInvoice->number)
+        ->assertSee($februaryInvoice->number);
+});

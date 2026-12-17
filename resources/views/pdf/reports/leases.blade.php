@@ -10,6 +10,8 @@
         $filters = array_filter([
             __('Search') => $search,
             __('Status') => $status !== null ? \App\Enums\LeaseStatus::tryFrom($status)?->label() : null,
+            __('Started from') => $from ?? null,
+            __('Started to') => $to ?? null,
         ]);
         $activeLeases = $leases->filter(fn ($lease): bool => $lease->isActive());
     @endphp

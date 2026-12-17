@@ -110,7 +110,7 @@ function reportPdfContext(): array
     $foreignInvoice = Invoice::factory()->forLease($foreignLease)->create(['number' => 'INV-FOREIGN-PDF']);
     Payment::factory()->forInvoice($foreignInvoice)->create(['number' => 'RCT-FOREIGN-PDF']);
 
-    return compact('account', 'user');
+    return compact('account', 'user', 'lease', 'rentInvoice');
 }
 
 /**
@@ -128,7 +128,7 @@ function reportPdfText(string $pdf): string
     foreach ($matches[1] as $stream) {
         $decoded = @gzuncompress($stream);
 
-        if ($decoded === false || (! str_contains($decoded, 'TJ') && ! str_contains($decoded, 'Tj'))) {
+        if ($decoded === false || ! str_contains($decoded, 'BT') || ! preg_match('/\/[A-Za-z0-9_.-]+\s+[\d.]+\s+Tf\b/', $decoded)) {
             continue;
         }
 
@@ -277,10 +277,13 @@ test('unknown report filters are ignored instead of hiding every record', functi
     ['user' => $user] = reportPdfContext();
 
     $invoiceText = reportPdfText(
-        $this->actingAs($user)->get(route('invoices.report', ['status' => 'bogus']))->assertOk()->getContent(),
+        $this->actingAs($user)->get(route('invoices.report', ['status' => 'bogus', 'from' => '2026-13-40', 'to' => 'not-a-date']))->assertOk()->getContent(),
     );
     $paymentText = reportPdfText(
-        $this->actingAs($user)->get(route('payments.report', ['status' => 'bogus', 'channel' => 'bogus']))->assertOk()->getContent(),
+        $this->actingAs($user)->get(route('payments.report', ['status' => 'bogus', 'channel' => 'bogus', 'from' => 'bogus']))->assertOk()->getContent(),
+    );
+    $leaseText = reportPdfText(
+        $this->actingAs($user)->get(route('leases.report', ['from' => '2026-02-30']))->assertOk()->getContent(),
     );
 
     expect($invoiceText)
@@ -288,7 +291,42 @@ test('unknown report filters are ignored instead of hiding every record', functi
         ->toContain('INV-PDF-RENT')
         ->and($paymentText)
         ->toContain('RCT-PDF-0001')
-        ->toContain('RCT-PDF-0002');
+        ->toContain('RCT-PDF-0002')
+        ->and($leaseText)
+        ->toContain('TenantPDFJane')
+        ->toContain('TenantPDFEnded');
+});
+
+test('report downloads mirror the date range filters', function () {
+    ['user' => $user, 'lease' => $lease] = reportPdfContext();
+
+    $februaryInvoice = Invoice::factory()->forLease($lease)->create([
+        'number' => 'INV-PDF-FEB',
+        'issued_on' => '2026-02-10',
+        'due_on' => '2026-02-10',
+    ]);
+
+    $cases = [
+        ['leases.report', ['from' => '2026-01-01', 'to' => '2026-01-31'], ['TenantPDFJane'], ['TenantPDFEnded']],
+        ['invoices.report', ['from' => '2026-02-01', 'to' => '2026-02-28'], [$februaryInvoice->number], ['INV-PDF-RENT']],
+        ['invoices.report', ['to' => '2026-01-31'], ['INV-PDF-RENT', 'INV-PDF-DEP'], ['INV-PDF-FEB']],
+        ['payments.report', ['from' => '2026-01-16', 'to' => '2026-01-16'], ['RCT-PDF-0002'], ['RCT-PDF-0001']],
+        ['payments.report', ['to' => '2026-01-15'], ['RCT-PDF-0001'], ['RCT-PDF-0002']],
+    ];
+
+    foreach ($cases as [$route, $filters, $includes, $excludes]) {
+        $text = reportPdfText(
+            $this->actingAs($user)->get(route($route, $filters))->assertOk()->getContent(),
+        );
+
+        foreach ($includes as $marker) {
+            expect($text)->toContain($marker);
+        }
+
+        foreach ($excludes as $marker) {
+            expect($text)->not->toContain($marker);
+        }
+    }
 });
 
 test('an empty account can still download every report', function () {
@@ -321,9 +359,9 @@ test('every index page links to its report and keeps the active filters', functi
         ['unit-types.index', [], 'unit-types.report', []],
         ['units.index', ['q' => 'UnitPDFA1'], 'units.report', ['q' => 'UnitPDFA1']],
         ['tenants.index', ['q' => 'TenantPDFJane'], 'tenants.report', ['q' => 'TenantPDFJane']],
-        ['leases.index', ['status' => 'ended', 'q' => 'TenantPDFEnded'], 'leases.report', ['status' => 'ended', 'q' => 'TenantPDFEnded']],
-        ['invoices.index', ['status' => 'paid', 'q' => 'INV-PDF-DEP'], 'invoices.report', ['status' => 'paid', 'q' => 'INV-PDF-DEP']],
-        ['payments.index', ['status' => 'pending', 'channel' => 'bank', 'q' => 'PDF'], 'payments.report', ['status' => 'pending', 'channel' => 'bank', 'q' => 'PDF']],
+        ['leases.index', ['status' => 'active', 'q' => 'TenantPDFJane', 'from' => '2026-01-01', 'to' => '2026-01-31'], 'leases.report', ['status' => 'active', 'q' => 'TenantPDFJane', 'from' => '2026-01-01', 'to' => '2026-01-31']],
+        ['invoices.index', ['status' => 'paid', 'q' => 'INV-PDF-DEP', 'from' => '2026-01-01', 'to' => '2026-01-31'], 'invoices.report', ['status' => 'paid', 'q' => 'INV-PDF-DEP', 'from' => '2026-01-01', 'to' => '2026-01-31']],
+        ['payments.index', ['status' => 'pending', 'channel' => 'bank', 'q' => 'PDF', 'from' => '2026-01-01', 'to' => '2026-01-31'], 'payments.report', ['status' => 'pending', 'channel' => 'bank', 'q' => 'PDF', 'from' => '2026-01-01', 'to' => '2026-01-31']],
     ];
 
     foreach ($pages as [$indexRoute, $indexFilters, $reportRoute, $reportFilters]) {

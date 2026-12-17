@@ -10,6 +10,8 @@
         $filters = array_filter([
             __('Search') => $search,
             __('Status') => $status !== null ? \App\Enums\InvoiceStatus::tryFrom($status)?->label() : null,
+            __('Issued from') => $from ?? null,
+            __('Issued to') => $to ?? null,
         ]);
         $billed = $invoices->reject(fn ($invoice): bool => $invoice->isVoided());
     @endphp

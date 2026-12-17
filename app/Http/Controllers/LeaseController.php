@@ -15,6 +15,7 @@ use App\Support\PdfRenderer;
 use App\Support\RentSchedule;
 use App\Support\Tenancy;
 use App\Support\TenantLifecycle;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,9 +36,11 @@ class LeaseController extends Controller
 
         $account = $this->tenancy->requireAccount();
         $status = $this->validStatus($request);
+        $from = $this->validDate($request, 'from');
+        $to = $this->validDate($request, 'to');
         $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
 
-        $leases = $this->filteredLeases($account, $status, $search)
+        $leases = $this->filteredLeases($account, $status, $search, $from, $to)
             ->orderBy('status')
             ->orderByDesc('starts_on')
             ->orderByDesc('id')
@@ -49,6 +52,8 @@ class LeaseController extends Controller
             'leases' => $leases,
             'status' => $status,
             'search' => $search,
+            'from' => $from,
+            'to' => $to,
         ]);
     }
 
@@ -61,9 +66,11 @@ class LeaseController extends Controller
 
         $account = $this->tenancy->requireAccount();
         $status = $this->validStatus($request);
+        $from = $this->validDate($request, 'from');
+        $to = $this->validDate($request, 'to');
         $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
 
-        $leases = $this->filteredLeases($account, $status, $search)
+        $leases = $this->filteredLeases($account, $status, $search, $from, $to)
             ->orderBy('status')
             ->orderByDesc('starts_on')
             ->orderByDesc('id')
@@ -71,7 +78,7 @@ class LeaseController extends Controller
 
         $leases->loadMissing('depositInvoice');
 
-        return $pdf->leasesReport($account, $leases, $search, $status);
+        return $pdf->leasesReport($account, $leases, $search, $status, $from, $to);
     }
 
     private function validStatus(Request $request): ?string
@@ -82,9 +89,25 @@ class LeaseController extends Controller
     }
 
     /**
+     * Accept only strict YYYY-MM-DD dates; anything else is ignored.
+     */
+    private function validDate(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $date !== false && $date->format('Y-m-d') === $value ? $value : null;
+    }
+
+    /**
      * @return Builder<Lease>
      */
-    private function filteredLeases(Account $account, ?string $status, string $search): Builder
+    private function filteredLeases(Account $account, ?string $status, string $search, ?string $from = null, ?string $to = null): Builder
     {
         $searchPattern = '%'.mb_strtolower($search).'%';
 
@@ -102,7 +125,9 @@ class LeaseController extends Controller
                 });
             })
             ->with(['tenant', 'unit.property', 'invoices'])
-            ->when($status !== null, fn ($query) => $query->where('status', $status));
+            ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->when($from !== null, fn ($query) => $query->whereDate('starts_on', '>=', $from))
+            ->when($to !== null, fn ($query) => $query->whereDate('starts_on', '<=', $to));
     }
 
     /**

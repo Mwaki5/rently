@@ -6,7 +6,7 @@
                 :subtitle="__('Find charges by invoice number, tenant, unit or property.')"
             >
                 <a
-                    href="{{ route('invoices.report', array_filter(['status' => $status, 'q' => $search], fn ($value): bool => $value !== null && $value !== '')) }}"
+                    href="{{ route('invoices.report', array_filter(['status' => $status, 'q' => $search, 'from' => $from, 'to' => $to], fn ($value): bool => $value !== null && $value !== '')) }}"
                     data-no-page-loading
                     class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
                 >
@@ -31,7 +31,7 @@
                         ['label' => __('Void'), 'value' => \App\Enums\InvoiceStatus::Void->value],
                     ] as $filter)
                         <a
-                            href="{{ route('invoices.index', array_filter(['status' => $filter['value'], 'q' => $search], fn ($value): bool => $value !== null && $value !== '')) }}"
+                            href="{{ route('invoices.index', array_filter(['status' => $filter['value'], 'q' => $search, 'from' => $from, 'to' => $to], fn ($value): bool => $value !== null && $value !== '')) }}"
                             @class([
                                 'inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-medium transition',
                                 'bg-slate-900 text-white dark:bg-gray-100 dark:text-gray-900' => $status === $filter['value'],
@@ -43,20 +43,30 @@
                     @endforeach
                 </div>
 
-                <x-list-search
-                    :action="route('invoices.index')"
-                    :value="$search"
-                    :filters="['status' => $status]"
-                    input-id="invoice-search"
-                    :placeholder="__('Invoice, tenant, unit or property')"
-                />
+                <div class="flex flex-wrap items-center gap-3">
+                    <x-date-range-filter
+                        :action="route('invoices.index')"
+                        :from="$from"
+                        :to="$to"
+                        :filters="['status' => $status, 'q' => $search]"
+                        input-id="invoice-dates"
+                    />
+
+                    <x-list-search
+                        :action="route('invoices.index')"
+                        :value="$search"
+                        :filters="['status' => $status, 'from' => $from, 'to' => $to]"
+                        input-id="invoice-search"
+                        :placeholder="__('Invoice, tenant, unit or property')"
+                    />
+                </div>
             </div>
 
             @if ($invoices->isEmpty())
                 <x-empty-state
-                    :title="$search !== '' || $status !== null ? __('No invoices match these filters') : __('No invoices yet')"
-                    :description="$search !== '' || $status !== null
-                        ? __('Try a different search or status filter.')
+                    :title="$search !== '' || $status !== null || $from !== null || $to !== null ? __('No invoices match these filters') : __('No invoices yet')"
+                    :description="$search !== '' || $status !== null || $from !== null || $to !== null
+                        ? __('Try a different search, status or date range.')
                         : __('Invoices created for leases will appear here.')"
                 >
                     <x-slot name="icon">
@@ -65,7 +75,7 @@
                         </svg>
                     </x-slot>
 
-                    @if ($search !== '' || $status !== null)
+                    @if ($search !== '' || $status !== null || $from !== null || $to !== null)
                         <a href="{{ route('invoices.index') }}" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
                             {{ __('Clear filters') }}
                         </a>

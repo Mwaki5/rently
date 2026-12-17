@@ -606,10 +606,16 @@ property detail, units index and tenants index.
   `Illuminate\Support\Number::currency()` in views or PDFs: it requires the
   `intl` extension, which is not installed on every host.
 - Reports mirror the index filters: `q` on every list, `status` on
-  leases/invoices/payments, and `channel` on payments. Invalid values are
-  normalised to `null` before the query runs, so a stale bookmark shows
-  everything instead of nothing. Downloads are generated on demand (never
-  stored) with dated names such as `invoices-report-2026-12-17.pdf`.
+  leases/invoices/payments, `channel` on payments, and inclusive `from` / `to`
+  date ranges on leases (`starts_on`), invoices (`issued_on`) and payments
+  (`paid_on`). Invalid values are normalised to `null` before the query runs, so
+  a stale bookmark shows everything instead of nothing. The controllers accept
+  only strict `YYYY-MM-DD` dates (`DateTimeImmutable::createFromFormat('!Y-m-d')`
+  round-trip check). Report headers show the from/to values as filter chips.
+  `resources/views/components/date-range-filter.blade.php` renders the shared
+  From/To form on those three index pages, preserving status/channel/search
+  filters as hidden inputs. Downloads are generated on demand (never stored)
+  with dated names such as `invoices-report-2026-12-17.pdf`.
 - Every relation used by a report template must be eager-loaded because
   `Model::preventLazyLoading()` is enabled outside production. Lease reports
   additionally call `loadMissing('depositInvoice')` before `depositHeld()` and
@@ -687,9 +693,12 @@ The static `/pdf` routes are declared before the resource/show routes. Otherwise
   `layouts/app.blade.php`. Delegated handlers in `resources/js/app.js` ignore
   modified clicks, downloads and cross-origin or new-tab navigation; they also
   clear the overlay when the browser restores a page from its back/forward cache.
-  The overlay marks the app shell inert while the new page is resolving. Form
-  submissions do not open the overlay; their submit buttons are disabled after
-  a valid submit to prevent duplicate submissions.
+  PDF report, invoice and receipt links carry `data-no-page-loading`, and
+  `app.js` additionally skips same-origin URLs whose pathname ends in `/pdf` or
+  `/receipt`, because attachment responses never navigate and would otherwise
+  leave the overlay open. The overlay marks the app shell inert while the new
+  page is resolving. Form submissions do not open the overlay; their submit
+  buttons are disabled after a valid submit to prevent duplicate submissions.
 - Resource index tables are server-paginated and render `links()`. Unit types
   show 15 rows per page; property detail units use a named `units_page` paginator
   (15 rows); lease invoice history uses `invoices_page` (15); invoice payment
@@ -731,10 +740,17 @@ The static `/pdf` routes are declared before the resource/show routes. Otherwise
   slot), `x-status-badge` (unit), `x-tenant-status-badge`, `x-lease-status-badge`,
   `x-invoice-status-badge` (adds the derived "Overdue" label),
   `x-payment-status-badge` / `x-payment-channel-badge`, `x-account-status-badge`,
-  `x-money`, `x-flash-message`, `x-select-input`, `x-textarea-input`.
+  `x-money`, `x-flash-message`, `x-select-input`, `x-textarea-input`,
+  `x-date-range-filter` (shared From/To date range form on leases, invoices and
+  payments indexes).
 - Billing pages:
-  - `leases/index` filters all/active/ended, then shows tenant, unit, rent,
-    deposit, start date, outstanding balance and the lease status.
+  - `leases/index` filters all/active/ended plus a From/To start-date range,
+    then shows tenant, unit, rent, deposit, start date, outstanding balance and
+    the lease status.
+  - `invoices/index` combines status tabs, search and a From/To issued-date
+    range; status pills, search and pagination preserve the active dates.
+  - `payments/index` includes a From/To paid-date range in addition to status
+    tabs, channel form and search; each filter preserves the others.
   - `leases/show` is the lease cockpit: edit-terms modal, "Issue rent invoice",
     end-lease modal (damages, live refund calculation, optional immediate refund),
     an optional "Record refund" modal after move-out, deposit-settlement summary
@@ -806,10 +822,14 @@ Coverage highlights:
   selecting another account's tenant is rejected.
 - PDF reports (`tests/Feature/Reports/ReportPdfTest.php`): all seven resource
   downloads return `application/pdf` with a dated filename, contain only the
-  authenticated account's rows, mirror the index search/status/channel filters,
-  ignore invalid filter values, render an empty account, and keep the active
-  filters in each index page's Download PDF link. Guest redirects and tenant-role
-  denial are covered as well.
+  authenticated account's rows, mirror the index search/status/channel/date-range
+  filters, ignore invalid filter values (including malformed dates), render an
+  empty account, and keep the active filters in each index page's Download PDF
+  link. Guest redirects and tenant-role denial are covered as well. PDF text is
+  extracted by inflating only content streams (those containing `BT` and a `Tf`
+  font operator) and decoding UTF-16BE string literals. Date range filtering is
+  also covered directly in `InvoiceIndexTest`, `PaymentLedgerTest` and
+  `LeaseBillingTest`.
 - Admin area access control, platform totals, account list/detail,
   approve/suspend/reactivate, user list and impersonation/return (including
   audit rows and blocked nested/repeat impersonation).

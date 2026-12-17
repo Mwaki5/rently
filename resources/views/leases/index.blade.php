@@ -6,7 +6,7 @@
                 :subtitle="__('Active and past tenancies in :account, with deposits and rent invoices.', ['account' => $account->name])"
             >
                 <a
-                    href="{{ route('leases.report', array_filter(['status' => $status, 'q' => $search], fn ($value): bool => $value !== null && $value !== '')) }}"
+                    href="{{ route('leases.report', array_filter(['status' => $status, 'q' => $search, 'from' => $from, 'to' => $to], fn ($value): bool => $value !== null && $value !== '')) }}"
                     data-no-page-loading
                     class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
                 >
@@ -32,7 +32,7 @@
                         ['label' => __('Ended'), 'value' => 'ended'],
                     ] as $filter)
                         <a
-                            href="{{ route('leases.index', array_filter(['status' => $filter['value'], 'q' => $search], fn ($value): bool => $value !== null && $value !== '')) }}"
+                            href="{{ route('leases.index', array_filter(['status' => $filter['value'], 'q' => $search, 'from' => $from, 'to' => $to], fn ($value): bool => $value !== null && $value !== '')) }}"
                             @class([
                                 'inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-medium transition',
                                 'bg-slate-900 text-white dark:bg-gray-100 dark:text-gray-900' => $status === $filter['value'],
@@ -44,20 +44,30 @@
                     @endforeach
                 </div>
 
-                <x-list-search
-                    :action="route('leases.index')"
-                    :value="$search"
-                    :filters="['status' => $status]"
-                    input-id="lease-search"
-                    :placeholder="__('Tenant, unit, property or invoice')"
-                />
+                <div class="flex flex-wrap items-center gap-3">
+                    <x-date-range-filter
+                        :action="route('leases.index')"
+                        :from="$from"
+                        :to="$to"
+                        :filters="['status' => $status, 'q' => $search]"
+                        input-id="lease-dates"
+                    />
+
+                    <x-list-search
+                        :action="route('leases.index')"
+                        :value="$search"
+                        :filters="['status' => $status, 'from' => $from, 'to' => $to]"
+                        input-id="lease-search"
+                        :placeholder="__('Tenant, unit, property or invoice')"
+                    />
+                </div>
             </div>
 
             @if ($leases->isEmpty())
                 <x-empty-state
-                    :title="$search !== '' || $status !== null ? __('No leases match these filters') : __('No leases yet')"
-                    :description="$search !== '' || $status !== null
-                        ? __('Try another search or status filter.')
+                    :title="$search !== '' || $status !== null || $from !== null || $to !== null ? __('No leases match these filters') : __('No leases yet')"
+                    :description="$search !== '' || $status !== null || $from !== null || $to !== null
+                        ? __('Try another search, status or date range.')
                         : __('Assign a tenant to a vacant unit to start a lease and issue the deposit and rent invoices.')"
                 >
                     <x-slot name="icon">
@@ -66,7 +76,7 @@
                         </svg>
                     </x-slot>
 
-                    @if ($search !== '' || $status !== null)
+                    @if ($search !== '' || $status !== null || $from !== null || $to !== null)
                         <a href="{{ route('leases.index') }}" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
                             {{ __('Clear filters') }}
                         </a>

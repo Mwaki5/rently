@@ -6,7 +6,7 @@
                 :subtitle="__('Select a tenant, record what they paid, and the ledger clears their oldest invoices first.')"
             >
                 <a
-                    href="{{ route('payments.report', array_filter(['status' => $status, 'channel' => $channel, 'q' => $search], fn ($value): bool => $value !== null && $value !== '')) }}"
+                    href="{{ route('payments.report', array_filter(['status' => $status, 'channel' => $channel, 'q' => $search, 'from' => $from, 'to' => $to], fn ($value): bool => $value !== null && $value !== '')) }}"
                     data-no-page-loading
                     class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
                 >
@@ -57,7 +57,7 @@
                         ['label' => __('Failed'), 'value' => 'failed'],
                     ] as $filter)
                         <a
-                            href="{{ route('payments.index', array_filter(['status' => $filter['value'], 'channel' => $channel, 'q' => $search], fn ($value): bool => $value !== null && $value !== '')) }}"
+                            href="{{ route('payments.index', array_filter(['status' => $filter['value'], 'channel' => $channel, 'q' => $search, 'from' => $from, 'to' => $to], fn ($value): bool => $value !== null && $value !== '')) }}"
                             @class([
                                 'inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-medium transition',
                                 'bg-slate-900 text-white dark:bg-gray-100 dark:text-gray-900' => $status === $filter['value'],
@@ -70,12 +70,26 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-3">
+                    <x-date-range-filter
+                        :action="route('payments.index')"
+                        :from="$from"
+                        :to="$to"
+                        :filters="['status' => $status, 'channel' => $channel, 'q' => $search]"
+                        input-id="payment-dates"
+                    />
+
                     <form method="GET" action="{{ route('payments.index') }}" class="flex items-center gap-2">
                     @if ($status)
                         <input type="hidden" name="status" value="{{ $status }}">
                     @endif
                     @if ($search !== '')
                         <input type="hidden" name="q" value="{{ $search }}">
+                    @endif
+                    @if ($from !== null)
+                        <input type="hidden" name="from" value="{{ $from }}">
+                    @endif
+                    @if ($to !== null)
+                        <input type="hidden" name="to" value="{{ $to }}">
                     @endif
 
                     <label for="payment-channel-filter" class="text-sm text-slate-500 dark:text-gray-400">{{ __('Channel') }}</label>
@@ -99,7 +113,7 @@
                     <x-list-search
                         :action="route('payments.index')"
                         :value="$search"
-                        :filters="['status' => $status, 'channel' => $channel]"
+                        :filters="['status' => $status, 'channel' => $channel, 'from' => $from, 'to' => $to]"
                         input-id="payment-search"
                         :placeholder="__('Receipt, invoice, tenant or reference')"
                     />
@@ -109,8 +123,8 @@
             @if ($payments->isEmpty())
                 <x-empty-state
                     :title="__('No payments found')"
-                    :description="$status || $channel || $search !== ''
-                        ? __('Try a different search, status or channel filter.')
+                    :description="$status || $channel || $search !== '' || $from !== null || $to !== null
+                        ? __('Try a different search, status, channel or date range.')
                         : __('Record a tenant payment and its receipt will appear here.')"
                 >
                     <x-slot name="icon">
@@ -119,7 +133,7 @@
                         </svg>
                     </x-slot>
 
-                    @if ($status || $channel || $search !== '')
+                    @if ($status || $channel || $search !== '' || $from !== null || $to !== null)
                         <a href="{{ route('payments.index') }}" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
                             {{ __('Clear filters') }}
                         </a>

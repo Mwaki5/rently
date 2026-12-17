@@ -383,6 +383,43 @@ test('the payments ledger filters by status and channel', function () {
         ->assertDontSee($pending->number);
 });
 
+test('the payments ledger filters by date range', function () {
+    [$user, $account, $lease, $invoice] = paymentLedgerContext();
+
+    $januaryPayment = Payment::factory()->for($account)->for($invoice)->create([
+        'amount' => 10000,
+        'paid_on' => '2026-01-15',
+    ]);
+    $februaryPayment = Payment::factory()->for($account)->for($invoice)->create([
+        'amount' => 12000,
+        'paid_on' => '2026-02-15',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('payments.index', ['from' => '2026-02-01', 'to' => '2026-02-28']))
+        ->assertOk()
+        ->assertSee($februaryPayment->number)
+        ->assertDontSee($januaryPayment->number);
+
+    $this->actingAs($user)
+        ->get(route('payments.index', ['to' => '2026-01-31']))
+        ->assertOk()
+        ->assertSee($januaryPayment->number)
+        ->assertDontSee($februaryPayment->number);
+
+    $this->actingAs($user)
+        ->get(route('payments.index', ['from' => '2026-01-01', 'to' => '2026-02-28']))
+        ->assertOk()
+        ->assertSee('value="2026-01-01"', false)
+        ->assertSee('value="2026-02-28"', false);
+
+    $this->actingAs($user)
+        ->get(route('payments.index', ['from' => 'bogus', 'to' => '2026-13-40']))
+        ->assertOk()
+        ->assertSee($januaryPayment->number)
+        ->assertSee($februaryPayment->number);
+});
+
 test('another account receives no payments ledger entries or receipts', function () {
     [$user] = paymentLedgerContext();
 

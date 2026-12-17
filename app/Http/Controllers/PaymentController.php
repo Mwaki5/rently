@@ -13,6 +13,7 @@ use App\Models\Tenant;
 use App\Support\InvoiceLedger;
 use App\Support\PdfRenderer;
 use App\Support\Tenancy;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\RedirectResponse;
@@ -34,9 +35,11 @@ class PaymentController extends Controller
 
         $status = $this->validStatus($request);
         $channel = $this->validChannel($request);
+        $from = $this->validDate($request, 'from');
+        $to = $this->validDate($request, 'to');
         $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
 
-        $payments = $this->filteredPayments($account, $status, $channel, $search)
+        $payments = $this->filteredPayments($account, $status, $channel, $search, $from, $to)
             ->orderByDesc('paid_on')
             ->orderByDesc('id')
             ->paginate(20)
@@ -77,6 +80,8 @@ class PaymentController extends Controller
             'status' => $status,
             'channel' => $channel,
             'search' => $search,
+            'from' => $from,
+            'to' => $to,
             'totals' => [
                 'settled' => (float) $account->payments()->settled()->sum('amount'),
                 'pending' => (float) $account->payments()->pending()->sum('amount'),
@@ -94,14 +99,16 @@ class PaymentController extends Controller
         $account = $tenancy->requireAccount();
         $status = $this->validStatus($request);
         $channel = $this->validChannel($request);
+        $from = $this->validDate($request, 'from');
+        $to = $this->validDate($request, 'to');
         $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
 
-        $payments = $this->filteredPayments($account, $status, $channel, $search)
+        $payments = $this->filteredPayments($account, $status, $channel, $search, $from, $to)
             ->orderByDesc('paid_on')
             ->orderByDesc('id')
             ->get();
 
-        return $pdf->paymentsReport($account, $payments, $search, $status, $channel);
+        return $pdf->paymentsReport($account, $payments, $search, $status, $channel, $from, $to);
     }
 
     private function validStatus(Request $request): ?string
@@ -119,9 +126,25 @@ class PaymentController extends Controller
     }
 
     /**
+     * Accept only strict YYYY-MM-DD dates; anything else is ignored.
+     */
+    private function validDate(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $date !== false && $date->format('Y-m-d') === $value ? $value : null;
+    }
+
+    /**
      * @return Builder<Payment>
      */
-    private function filteredPayments(Account $account, ?string $status, ?string $channel, string $search): Builder
+    private function filteredPayments(Account $account, ?string $status, ?string $channel, string $search, ?string $from = null, ?string $to = null): Builder
     {
         $searchPattern = '%'.mb_strtolower($search).'%';
 
@@ -129,6 +152,8 @@ class PaymentController extends Controller
             ->with(['invoice.lease.tenant', 'invoice.lease.unit'])
             ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->when($channel !== null, fn ($query) => $query->where('channel', $channel))
+            ->when($from !== null, fn ($query) => $query->whereDate('paid_on', '>=', $from))
+            ->when($to !== null, fn ($query) => $query->whereDate('paid_on', '<=', $to))
             ->when($search !== '', function ($query) use ($searchPattern): void {
                 $query->where(function ($query) use ($searchPattern): void {
                     $query->whereRaw('LOWER(payments.number) LIKE ?', [$searchPattern])

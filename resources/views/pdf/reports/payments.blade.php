@@ -11,6 +11,8 @@
             __('Search') => $search,
             __('Status') => $status !== null ? \App\Enums\PaymentStatus::tryFrom($status)?->label() : null,
             __('Channel') => $channel !== null ? \App\Enums\PaymentChannel::tryFrom($channel)?->label() : null,
+            __('Paid from') => $from ?? null,
+            __('Paid to') => $to ?? null,
         ]);
     @endphp
 

@@ -94,6 +94,43 @@ test('an owner can search leases by tenant name or invoice number', function () 
         ->assertSee('Morgan Searchable');
 });
 
+test('the lease list filters by start date range', function () {
+    $account = Account::factory()->create();
+    $user = User::factory()->for($account)->create();
+    $property = Property::factory()->for($account)->create();
+    $unitType = UnitType::factory()->forAccount($account)->create();
+    $unitA = Unit::factory()->forProperty($property)->ofType($unitType)->create(['name' => 'A1']);
+    $unitB = Unit::factory()->forProperty($property)->ofType($unitType)->create(['name' => 'B2']);
+    $januaryTenant = Tenant::factory()->forUnit($unitA)->create(['name' => 'January Lease Tenant']);
+    $februaryTenant = Tenant::factory()->forUnit($unitB)->create(['name' => 'February Lease Tenant']);
+    Lease::factory()->forTenant($januaryTenant)->forUnit($unitA)->create(['starts_on' => '2026-01-10']);
+    Lease::factory()->forTenant($februaryTenant)->forUnit($unitB)->create(['starts_on' => '2026-02-10']);
+
+    $this->actingAs($user)
+        ->get(route('leases.index', ['from' => '2026-02-01', 'to' => '2026-02-28']))
+        ->assertOk()
+        ->assertSee('February Lease Tenant')
+        ->assertDontSee('January Lease Tenant');
+
+    $this->actingAs($user)
+        ->get(route('leases.index', ['to' => '2026-01-31']))
+        ->assertOk()
+        ->assertSee('January Lease Tenant')
+        ->assertDontSee('February Lease Tenant');
+
+    $this->actingAs($user)
+        ->get(route('leases.index', ['from' => '2026-01-01', 'to' => '2026-02-28']))
+        ->assertOk()
+        ->assertSee('value="2026-01-01"', false)
+        ->assertSee('value="2026-02-28"', false);
+
+    $this->actingAs($user)
+        ->get(route('leases.index', ['from' => 'bogus', 'to' => '2026-13-40']))
+        ->assertOk()
+        ->assertSee('January Lease Tenant')
+        ->assertSee('February Lease Tenant');
+});
+
 test('a lease without a deposit only issues the rent invoice', function () {
     [$user, $account, $property, $unit] = leaseBillingContext();
 

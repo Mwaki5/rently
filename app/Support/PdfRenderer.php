@@ -106,13 +106,15 @@ class PdfRenderer
      *
      * @param  Collection<int, Lease>  $leases
      */
-    public function leasesReport(Account $account, Collection $leases, string $search = '', ?string $status = null): Response
+    public function leasesReport(Account $account, Collection $leases, string $search = '', ?string $status = null, ?string $from = null, ?string $to = null): Response
     {
         return $this->report('pdf.reports.leases', [
             'account' => $account,
             'leases' => $leases,
             'search' => $search,
             'status' => $status,
+            'from' => $from,
+            'to' => $to,
         ], 'leases');
     }
 
@@ -121,13 +123,15 @@ class PdfRenderer
      *
      * @param  Collection<int, Invoice>  $invoices
      */
-    public function invoicesReport(Account $account, Collection $invoices, string $search = '', ?string $status = null): Response
+    public function invoicesReport(Account $account, Collection $invoices, string $search = '', ?string $status = null, ?string $from = null, ?string $to = null): Response
     {
         return $this->report('pdf.reports.invoices', [
             'account' => $account,
             'invoices' => $invoices,
             'search' => $search,
             'status' => $status,
+            'from' => $from,
+            'to' => $to,
         ], 'invoices');
     }
 
@@ -136,7 +140,7 @@ class PdfRenderer
      *
      * @param  Collection<int, Payment>  $payments
      */
-    public function paymentsReport(Account $account, Collection $payments, string $search = '', ?string $status = null, ?string $channel = null): Response
+    public function paymentsReport(Account $account, Collection $payments, string $search = '', ?string $status = null, ?string $channel = null, ?string $from = null, ?string $to = null): Response
     {
         return $this->report('pdf.reports.payments', [
             'account' => $account,
@@ -144,6 +148,8 @@ class PdfRenderer
             'search' => $search,
             'status' => $status,
             'channel' => $channel,
+            'from' => $from,
+            'to' => $to,
         ], 'payments');
     }
 
