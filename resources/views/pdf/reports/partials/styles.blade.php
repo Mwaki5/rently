@@ -126,10 +126,6 @@
         background: #f9fafb;
     }
 
-    .right {
-        text-align: right;
-    }
-
     .nowrap {
         white-space: nowrap;
     }

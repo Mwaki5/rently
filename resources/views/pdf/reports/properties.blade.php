@@ -26,9 +26,9 @@
                 <tr>
                     <th>{{ __('Property') }}</th>
                     <th>{{ __('Location') }}</th>
-                    <th class="right">{{ __('Units') }}</th>
-                    <th class="right">{{ __('Vacant') }}</th>
-                    <th class="right">{{ __('Occupied') }}</th>
+                    <th>{{ __('Units') }}</th>
+                    <th>{{ __('Vacant') }}</th>
+                    <th>{{ __('Occupied') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -36,9 +36,9 @@
                     <tr>
                         <td><strong>{{ $property->name }}</strong></td>
                         <td>{{ collect([$property->address_line, $property->city, $property->region])->filter()->implode(', ') ?: '—' }}</td>
-                        <td class="right">{{ $property->units_count }}</td>
-                        <td class="right">{{ $property->vacant_units_count }}</td>
-                        <td class="right">{{ $property->occupied_units_count }}</td>
+                        <td>{{ $property->units_count }}</td>
+                        <td>{{ $property->vacant_units_count }}</td>
+                        <td>{{ $property->occupied_units_count }}</td>
                     </tr>
                 @endforeach
             </tbody>

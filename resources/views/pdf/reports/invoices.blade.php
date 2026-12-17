@@ -37,9 +37,9 @@
                     <th>{{ __('Issued') }}</th>
                     <th>{{ __('Due') }}</th>
                     <th>{{ __('Status') }}</th>
-                    <th class="right">{{ __('Total') }}</th>
-                    <th class="right">{{ __('Paid') }}</th>
-                    <th class="right">{{ __('Balance') }}</th>
+                    <th>{{ __('Total') }}</th>
+                    <th>{{ __('Paid') }}</th>
+                    <th>{{ __('Balance') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -68,9 +68,9 @@
                         <td class="nowrap">{{ $invoice->issued_on->format('j M Y') }}</td>
                         <td class="nowrap">{{ $invoice->due_on->format('j M Y') }}</td>
                         <td><span class="badge {{ $statusClass }}">{{ $invoice->isOverdue() ? __('Overdue') : $invoice->status->label() }}</span></td>
-                        <td class="right">{{ \App\Support\Money::format((float) $invoice->total_amount, $account->currency, 2) }}</td>
-                        <td class="right">{{ \App\Support\Money::format((float) $invoice->amount_paid, $account->currency, 2) }}</td>
-                        <td class="right">{{ \App\Support\Money::format($invoice->balance(), $account->currency, 2) }}</td>
+                        <td>{{ \App\Support\Money::format((float) $invoice->total_amount, $account->currency, 2) }}</td>
+                        <td>{{ \App\Support\Money::format((float) $invoice->amount_paid, $account->currency, 2) }}</td>
+                        <td>{{ \App\Support\Money::format($invoice->balance(), $account->currency, 2) }}</td>
                     </tr>
                 @endforeach
             </tbody>

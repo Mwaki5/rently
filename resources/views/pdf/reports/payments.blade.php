@@ -38,7 +38,7 @@
                     <th>{{ __('Method') }}</th>
                     <th>{{ __('Reference') }}</th>
                     <th>{{ __('Status') }}</th>
-                    <th class="right">{{ __('Amount') }}</th>
+                    <th>{{ __('Amount') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -68,7 +68,7 @@
                         </td>
                         <td>{{ $reference ?: '—' }}</td>
                         <td><span class="badge {{ $statusClass }}">{{ $payment->isVoided() ? __('Voided') : $payment->status->label() }}</span></td>
-                        <td class="right">{{ \App\Support\Money::format((float) $payment->amount, $account->currency, 2) }}</td>
+                        <td>{{ \App\Support\Money::format((float) $payment->amount, $account->currency, 2) }}</td>
                     </tr>
                 @endforeach
             </tbody>

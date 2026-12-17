@@ -29,7 +29,7 @@
                     <th>{{ __('Type') }}</th>
                     <th>{{ __('Tenant') }}</th>
                     <th>{{ __('Status') }}</th>
-                    <th class="right">{{ __('Monthly rent') }}</th>
+                    <th>{{ __('Monthly rent') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -48,7 +48,7 @@
                         <td>{{ $unit->unitType?->name ?? '—' }}</td>
                         <td>{{ $unit->activeTenant?->name ?? '—' }}</td>
                         <td><span class="badge {{ $statusClass }}">{{ $unit->status->label() }}</span></td>
-                        <td class="right">{{ \App\Support\Money::format((float) $unit->monthly_rent, $account->currency, 2) }}</td>
+                        <td>{{ \App\Support\Money::format((float) $unit->monthly_rent, $account->currency, 2) }}</td>
                     </tr>
                 @endforeach
             </tbody>

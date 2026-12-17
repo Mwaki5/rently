@@ -24,9 +24,9 @@
             <thead>
                 <tr>
                     <th>{{ __('Type') }}</th>
-                    <th class="right">{{ __('Monthly rent') }}</th>
-                    <th class="right">{{ __('Suggested deposit') }}</th>
-                    <th class="right">{{ __('Units in use') }}</th>
+                    <th>{{ __('Monthly rent') }}</th>
+                    <th>{{ __('Suggested deposit') }}</th>
+                    <th>{{ __('Units in use') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -38,9 +38,9 @@
                                 <div class="sub">{{ $type->description }}</div>
                             @endif
                         </td>
-                        <td class="right">{{ \App\Support\Money::format((float) $type->monthly_rent, $account->currency, 2) }}</td>
-                        <td class="right">{{ \App\Support\Money::format((float) $type->deposit_amount, $account->currency, 2) }}</td>
-                        <td class="right">{{ $type->units_count }}</td>
+                        <td>{{ \App\Support\Money::format((float) $type->monthly_rent, $account->currency, 2) }}</td>
+                        <td>{{ \App\Support\Money::format((float) $type->deposit_amount, $account->currency, 2) }}</td>
+                        <td>{{ $type->units_count }}</td>
                     </tr>
                 @endforeach
             </tbody>

@@ -39,9 +39,9 @@
                     <th>{{ __('Status') }}</th>
                     <th>{{ __('Start') }}</th>
                     <th>{{ __('End') }}</th>
-                    <th class="right">{{ __('Rent') }}</th>
-                    <th class="right">{{ __('Deposit held') }}</th>
-                    <th class="right">{{ __('Balance') }}</th>
+                    <th>{{ __('Rent') }}</th>
+                    <th>{{ __('Deposit held') }}</th>
+                    <th>{{ __('Balance') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -60,9 +60,9 @@
                         <td><span class="badge {{ $lease->isActive() ? 'green' : 'gray' }}">{{ $lease->status->label() }}</span></td>
                         <td class="nowrap">{{ $lease->starts_on->format('j M Y') }}</td>
                         <td class="nowrap">{{ $endDate?->format('j M Y') ?? '—' }}</td>
-                        <td class="right">{{ \App\Support\Money::format((float) $lease->monthly_rent, $account->currency, 2) }}</td>
-                        <td class="right">{{ \App\Support\Money::format($lease->depositHeld(), $account->currency, 2) }}</td>
-                        <td class="right">{{ \App\Support\Money::format($lease->outstandingBalance(), $account->currency, 2) }}</td>
+                        <td>{{ \App\Support\Money::format((float) $lease->monthly_rent, $account->currency, 2) }}</td>
+                        <td>{{ \App\Support\Money::format($lease->depositHeld(), $account->currency, 2) }}</td>
+                        <td>{{ \App\Support\Money::format($lease->outstandingBalance(), $account->currency, 2) }}</td>
                     </tr>
                 @endforeach
             </tbody>
