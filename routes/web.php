@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AccountController as AdminAccountController;
 use App\Http\Controllers\Admin\AccountStatusController;
+use App\Http\Controllers\Admin\ApprovalController as AdminApprovalController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
@@ -71,6 +72,8 @@ Route::middleware(['auth', 'verified', 'role:super_admin', 'not-impersonating'])
     ->name('admin.')
     ->group(function () {
         Route::get('/', AdminDashboardController::class)->name('dashboard');
+
+        Route::get('approvals', [AdminApprovalController::class, 'index'])->name('approvals.index');
 
         Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
         Route::get('accounts/{account}', [AdminAccountController::class, 'show'])->name('accounts.show');

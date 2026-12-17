@@ -89,5 +89,9 @@
                 {{ __('Create account') }}
             </x-primary-button>
         </div>
+
+        <p class="mt-4 text-center text-xs text-gray-500 dark:text-gray-400">
+            {{ __('New accounts are reviewed by a platform administrator before you can sign in.') }}
+        </p>
     </form>
 </x-guest-layout>

@@ -10,7 +10,6 @@ use App\Models\Account;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -36,8 +35,8 @@ class RegisteredUserController extends Controller
                 'type' => $attributes['account_type'],
                 'name' => $attributes['name'],
                 'currency' => config('app.currency', 'KES'),
-                'status' => AccountStatus::Active,
-                'approved_at' => now(),
+                'status' => AccountStatus::Pending,
+                'approved_at' => null,
             ]);
 
             return $account->users()->create([
@@ -51,8 +50,8 @@ class RegisteredUserController extends Controller
 
         event(new Registered($user));
 
-        Auth::login($user);
-
-        return redirect(route($user->homeRouteName(), absolute: false));
+        return redirect()
+            ->route('login')
+            ->with('status', 'Your account has been created and is awaiting approval by a platform administrator. You can sign in once it is approved.');
     }
 }

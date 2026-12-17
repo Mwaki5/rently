@@ -21,6 +21,7 @@ function adminTestContext(): array
 
 test('guests are redirected to login from the admin area', function () {
     $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+    $this->get(route('admin.approvals.index'))->assertRedirect(route('login'));
     $this->get(route('admin.accounts.index'))->assertRedirect(route('login'));
     $this->get(route('admin.users.index'))->assertRedirect(route('login'));
 });
@@ -33,8 +34,16 @@ test('owners and tenants cannot enter the admin area', function () {
         ->get(route('admin.dashboard'))
         ->assertRedirect(route('dashboard'));
 
+    $this->actingAs($owner)
+        ->get(route('admin.approvals.index'))
+        ->assertRedirect(route('dashboard'));
+
     $this->actingAs($tenant)
         ->get(route('admin.dashboard'))
+        ->assertRedirect(route('profile.edit'));
+
+    $this->actingAs($tenant)
+        ->get(route('admin.approvals.index'))
         ->assertRedirect(route('profile.edit'));
 });
 
@@ -104,6 +113,71 @@ test('account detail paginates users with navigation links', function () {
         ->assertSee('users_page=2')
         ->assertViewHas('users', fn ($users): bool => $users->count() === 10 && $users->total() === 11)
         ->assertViewHas('usersCount', 11);
+});
+
+test('the approvals page lists only pending owners with their contact details', function () {
+    [$admin, $activeAccount] = adminTestContext();
+
+    User::factory()->for($activeAccount)->owner()->create(['name' => 'Active Owner']);
+
+    $suspendedAccount = Account::factory()->suspended()->create(['name' => 'Suspended Portfolio']);
+    User::factory()->for($suspendedAccount)->owner()->create(['name' => 'Suspended Owner']);
+
+    $pendingAccount = Account::factory()->pending()->create(['name' => 'Waiting Portfolio']);
+    User::factory()->for($pendingAccount)->owner()->create([
+        'name' => 'Pending Owner',
+        'email' => 'pending@example.test',
+        'phone' => '+254712000111',
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.approvals.index'))
+        ->assertOk()
+        ->assertSee('Pending approvals')
+        ->assertSee('Waiting Portfolio')
+        ->assertSee('Pending Owner')
+        ->assertSee('pending@example.test')
+        ->assertSee('+254712000111')
+        ->assertDontSee('Active Owner')
+        ->assertDontSee('Suspended Owner')
+        ->assertViewHas('accounts', fn ($accounts): bool => $accounts->total() === 1);
+});
+
+test('a super admin can approve a pending owner who can then sign in', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $account = Account::factory()->pending()->create(['name' => 'Waiting Portfolio']);
+    $owner = User::factory()->for($account)->owner()->create([
+        'email' => 'new-owner@example.test',
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.approvals.index'))
+        ->assertOk()
+        ->assertSee('Waiting Portfolio')
+        ->assertSee('new-owner@example.test');
+
+    $this->actingAs($admin)
+        ->patch(route('admin.accounts.approve', $account))
+        ->assertRedirect(route('admin.accounts.show', $account))
+        ->assertSessionHas('success', 'Account approved.');
+
+    expect($account->refresh()->status)->toBe(AccountStatus::Active)
+        ->and($account->approved_at)->not->toBeNull();
+
+    $this->actingAs($admin)
+        ->get(route('admin.approvals.index'))
+        ->assertOk()
+        ->assertDontSee('Waiting Portfolio');
+
+    $this->post('/logout');
+
+    $this->post('/login', [
+        'login' => 'new-owner@example.test',
+        'password' => 'password',
+    ])->assertRedirect(route('dashboard', absolute: false));
+
+    $this->assertAuthenticatedAs($owner);
+    $this->get(route('dashboard'))->assertOk();
 });
 
 test('a super admin can approve, suspend and reactivate an account', function () {

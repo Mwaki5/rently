@@ -134,8 +134,9 @@ Route model binding runs a scoped query, so the row is invisible, Laravel throws
 - Three roles: `owner`, `tenant`, `super_admin`.
 - One login form accepts **email or phone**; `LoginRequest` normalises the identifier through `App\Support\PhoneNumber`.
 - `EnsureUserHasRole` sends a signed-in user who reaches the wrong area back to `User::homeRouteName()` instead of showing a dead end.
-- `EnsureAccountIsActive` blocks suspended accounts.
-- Registration creates an active `Account`, so the owner can start immediately. Super-admins can later suspend or reactivate it; manual approval at signup is deferred.
+- `EnsureAccountIsActive` blocks pending and suspended accounts, ending any existing session and redirecting to login with a message that explains the account's status.
+- Registration creates a **pending** `Account` (`approved_at` is `null`) and does **not** sign the owner in; the form redirects to login with a notice that approval is required. Pending owners who try to sign in are rejected with "Your account is awaiting approval by a platform administrator."
+- Super admins review pending owners at `/admin/approvals` (Approvals in the sidebar). The page lists only pending accounts, oldest first, with owner name/email/phone and sign-up date, and offers an Approve action plus a link to the full account. Approving sets the status to active and fills `approved_at`; the owner can then sign in. Account detail pages still allow suspend and reactivate later.
 - `SESSION_EXPIRE_ON_CLOSE=true` makes the session cookie a browser-session cookie, so closing all browser windows requires signing in again. The 2-hour `SESSION_LIFETIME` idle timeout still applies within an open browser. Ticking **Remember me on this device** still keeps a separate 400-day cookie and bypasses this.
 
 ### 5.2 Properties
@@ -317,6 +318,7 @@ The deposit cannot change while a provider collection is pending, and locks once
 - The guided setup order is property → unit type → units → tenant/lease → payment. For example, an owner can create **Sunrise Apartments** in Westlands, define a **Bedsitter** at Ksh 8,000/month with an optional Ksh 8,000 deposit, add units **A-01** and **A-02**, assign **Jane Wanjiku** to A-01, then record her M-Pesa payment and reference. The examples are illustrative; owners should use their actual rental details.
 - Setup completion is derived from the account's existing records. The guide links to the next available step; later steps explain which earlier records are needed. Assigning a vacant unit while adding a tenant starts the lease and issues the initial rent and deposit invoices. Recorded payments are applied to the oldest open invoices first.
 - The guide UI lives in `resources/views/dashboard.blade.php`; setup status and step destinations are assembled by `DashboardController`. `tests/Feature/DashboardTest.php` covers the trigger, rendered guide examples, progress, dashboard stats and account isolation.
+- The super-admin **Pending approvals** page (`/admin/approvals`, `admin.approvals.index`) lists pending owner registrations oldest first with account type, owner name/email/phone and sign-up date. Each row has an **Approve** button (confirm modal, `PATCH /admin/accounts/{account}/approve`) and a **Review** link to the account detail. The dashboard's **Pending approvals** card and the Accounts page both link to it. Only super admins reach it; the admin dashboard and accounts pages paginate their lists.
 - `app/Http/Controllers/Admin/*` sits under `/admin` behind `role:super_admin` and `not-impersonating`. Impersonation stores a session marker, and `PreventImpersonation` blocks admin routes while it is active.
 - `resources/views/welcome.blade.php` is self-contained (no database queries) with a theme toggle and auth-aware calls to action.
 

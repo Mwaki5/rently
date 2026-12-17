@@ -5,6 +5,10 @@
                 :title="__('Accounts')"
                 :subtitle="__('Every owner and organisation on the platform.')"
             >
+                <a href="{{ route('admin.approvals.index') }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
+                    {{ __('Pending approvals') }}
+                </a>
+
                 <a href="{{ route('admin.dashboard') }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
                     {{ __('Back to overview') }}
                 </a>

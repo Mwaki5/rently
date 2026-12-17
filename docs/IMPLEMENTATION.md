@@ -8,14 +8,16 @@ exists today.
 For a beginner-friendly walkthrough of how each feature works and how to add a new
 one, see [`FEATURE_GUIDE.md`](FEATURE_GUIDE.md).
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
 ---
 
 ## 1. What exists now (Milestones 1–3)
 
 - Self-service signup as an **individual** or an **organisation**; the signing-up
-  person becomes the account **owner**.
+  person becomes the account **owner**. The account starts `pending` with
+  `approved_at = null`, and the owner is redirected to login without a session
+  until a super admin approves it.
 - One login page for every role, accepting an **email address or phone number**.
 - Three identities (`App\Enums\UserRole`):
   - **Owner** — manages an account's portfolio.
@@ -41,12 +43,15 @@ Last updated: 2026-12-16
 - **Deposits follow the tenancy:** moving a tenant to another unit keeps the same
   lease, its deposit and its invoices; the deposit is only locked once a payment is
   recorded.
-- Super-admin area at `/admin`: platform totals, account list/detail,
-  approve/suspend/reactivate actions, a users list and audited **impersonation**.
+- Super-admin area at `/admin`: platform totals, a pending-approvals queue,
+  account list/detail, approve/suspend/reactivate actions, a users list and
+  audited **impersonation**.
 - Account status is enforced at login and on every request; owners of
-  pending/suspended accounts are signed out.
+  pending/suspended accounts are signed out and see a status-specific sign-in
+  message.
 - Role-aware sidebar: owners see Dashboard, Properties, Units, Unit types,
-  Tenants and Leases & invoices; super admins see Overview, Accounts and Users.
+  Tenants and Leases & invoices; super admins see Overview, Approvals, Accounts
+  and Users.
 - Dashboard with property/unit/vacancy/tenant counts, rent collected this month,
   outstanding invoice balance and deposits held. Onboarding is a compact
   **View setup guide** trigger; the detailed progress checklist and examples are
@@ -186,8 +191,8 @@ account/property relationships. Requests validate only user-facing fields.
 | `type` | `individual` / `organisation` (`App\Enums\AccountType`) |
 | `name` | Individual full name or organisation name |
 | `currency` | `char(3)`, default `KES` |
-| `status` | `active` / `pending` / `suspended`, default `active` |
-| `approved_at` | Nullable; reserved for the deferred approval workflow |
+| `status` | `active` / `pending` / `suspended`, default `active` (signup explicitly creates `pending`) |
+| `approved_at` | Nullable; set when a super admin approves the account, `null` while pending |
 | timestamps | |
 
 ### `users`
@@ -415,13 +420,27 @@ permanently unique.
 
 ### Account approval and status
 
-Signup creates an **active** account (`approved_at` set) so the owner can start
-immediately. The super-admin area already supports the lifecycle: approve a
-`pending` account, suspend an `active` one, or reactivate a `suspended` one. The
-`account.active` middleware and the login check enforce the result, and any open
-session is signed out on the next request. To require manual approval later, change
-`RegisteredUserController` to create `AccountStatus::Pending` with
-`approved_at = null`; no schema or admin changes are needed.
+Signup creates a **pending** account (`approved_at = null`) and the owner is not
+signed in; `RegisteredUserController` redirects to login with a flash status
+explaining that a platform administrator must approve the account. The owner's
+email, phone and password are already stored, so once approved they sign in with
+the same credentials.
+
+The super-admin area supports the full lifecycle:
+
+- `/admin/approvals` (`admin.approvals.index`, `Admin\ApprovalController@index`)
+  lists only `pending` accounts, oldest first, paginated 15 per page, with the
+  owner's name/email/phone and the account's sign-up date. Each row has an
+  **Approve** confirm modal and a **Review** link to the account detail page.
+  The dashboard's Pending approvals card and the Accounts page link to it.
+- `PATCH /admin/accounts/{account}/approve` sets `status = active` and fills
+  `approved_at` if it was null. `suspend` and `reactivate` work from the account
+  detail page.
+- `account.active` middleware and the login check enforce the result. Login
+  returns a status-specific validation error (`AccountStatus::signInErrorMessage()`):
+  pending owners are told the account awaits approval, suspended owners are told
+  it is suspended. Any open session for a pending/suspended account is signed
+  out on the next request.
 
 Login redirects with `User::homeRouteName()`, so the same form serves every role.
 Owners of inactive accounts get a validation error instead of a session.
@@ -476,6 +495,7 @@ Routes:
 /tenants/{tenant}/edit
 /tenants/{tenant}/end              PATCH tenants.end
 /admin                             admin.dashboard
+/admin/approvals                   admin.approvals.index
 /admin/accounts                    admin.accounts.index/show
 /admin/accounts/{account}/approve|suspend|reactivate
 /admin/users                       admin.users.index
@@ -836,9 +856,13 @@ Coverage highlights:
   font operator) and decoding UTF-16BE string literals. Date range filtering is
   also covered directly in `InvoiceIndexTest`, `PaymentLedgerTest` and
   `LeaseBillingTest`.
-- Admin area access control, platform totals, account list/detail,
-  approve/suspend/reactivate, user list and impersonation/return (including
-  audit rows and blocked nested/repeat impersonation).
+- Admin area access control, platform totals, the pending-approvals queue
+  (pending-only, owner contact details, approve and then sign in), account
+  list/detail, approve/suspend/reactivate, user list and impersonation/return
+  (including audit rows and blocked nested/repeat impersonation).
+- Registration creates a pending account without a session, rejects sign-in
+  attempts until approval with the pending message, and ends existing sessions
+  for pending accounts on the next request.
 - Dashboard stats (properties, units, occupancy rate, expected rent, active
   tenants), setup-guide trigger/examples/progress, pagination links for resource
   and detail lists, and cross-account exclusion.
@@ -883,14 +907,11 @@ The demo seeder is for development only; do not run it in production.
    balance but it is not billed.
 6. **Per-property/per-unit currency** — currency is account-level for now.
 7. **Phone country parsing** — no assumption about country codes yet.
-8. **Approval on signup** — the admin workflow exists, but new accounts still start
-   active. Switch `RegisteredUserController` to `Pending` when the business wants
-   manual review.
-9. **Impersonation browse history** — only start/end and request metadata are
+8. **Impersonation browse history** — only start/end and request metadata are
    stored; no action replay.
-10. **Lease agreement PDFs and per-tenant statements** — invoice/receipt documents
-    and the resource list reports exist; lease agreements and account statements
-    do not.
+9. **Lease agreement PDFs and per-tenant statements** — invoice/receipt documents
+   and the resource list reports exist; lease agreements and account statements
+   do not.
 
 ---
 

@@ -34,9 +34,8 @@ class AuthenticatedSessionController extends Controller
             Auth::guard('web')->logout();
 
             throw ValidationException::withMessages([
-                'login' => $user->account === null
-                    ? 'Your account could not be found. Contact support.'
-                    : 'Your account is not active. Contact your administrator.',
+                'login' => $user->account?->status->signInErrorMessage()
+                    ?? 'Your account could not be found. Contact support.',
             ]);
         }
 

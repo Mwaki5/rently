@@ -46,9 +46,8 @@ class EnsureAccountIsActive
         return redirect()
             ->route('login')
             ->withErrors([
-                'login' => $user->account === null
-                    ? 'Your account could not be found. Contact support.'
-                    : 'Your account is not active. Contact your administrator.',
+                'login' => $user->account?->status->signInErrorMessage()
+                    ?? 'Your account could not be found. Contact support.',
             ]);
     }
 }

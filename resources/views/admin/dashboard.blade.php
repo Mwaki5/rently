@@ -24,18 +24,20 @@
                     </x-slot>
                 </x-stat-card>
 
-                <x-stat-card
-                    :label="__('Pending approvals')"
-                    :value="$stats['pending_accounts']"
-                    :hint="__('Accounts waiting for review')"
-                    tone="amber"
-                >
-                    <x-slot name="icon">
-                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                    </x-slot>
-                </x-stat-card>
+                <a href="{{ route('admin.approvals.index') }}" class="group block rounded-2xl transition hover:ring-2 hover:ring-amber-200 dark:hover:ring-amber-900">
+                    <x-stat-card
+                        :label="__('Pending approvals')"
+                        :value="$stats['pending_accounts']"
+                        :hint="__('Accounts waiting for review')"
+                        tone="amber"
+                    >
+                        <x-slot name="icon">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </x-slot>
+                    </x-stat-card>
+                </a>
 
                 <x-stat-card
                     :label="__('Users')"

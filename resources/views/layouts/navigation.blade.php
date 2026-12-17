@@ -26,6 +26,10 @@
                 {{ __('Overview') }}
             </x-sidebar-link>
 
+            <x-sidebar-link :href="route('admin.approvals.index')" icon="clock" :active="request()->routeIs('admin.approvals.*')">
+                {{ __('Approvals') }}
+            </x-sidebar-link>
+
             <x-sidebar-link :href="route('admin.accounts.index')" icon="building" :active="request()->routeIs('admin.accounts.*')">
                 {{ __('Accounts') }}
             </x-sidebar-link>
