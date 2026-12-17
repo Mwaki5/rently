@@ -6,12 +6,14 @@ use App\Enums\PaymentChannel;
 use App\Enums\PaymentStatus;
 use App\Http\Requests\StoreTenantPaymentRequest;
 use App\Http\Requests\VoidPaymentRequest;
+use App\Models\Account;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Tenant;
 use App\Support\InvoiceLedger;
 use App\Support\PdfRenderer;
 use App\Support\Tenancy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,34 +32,11 @@ class PaymentController extends Controller
 
         $account = $tenancy->requireAccount();
 
-        $status = $request->query('status');
-        $channel = $request->query('channel');
+        $status = $this->validStatus($request);
+        $channel = $this->validChannel($request);
         $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
-        $searchPattern = '%'.mb_strtolower($search).'%';
 
-        if (! in_array($status, array_column(PaymentStatus::cases(), 'value'), true)) {
-            $status = null;
-        }
-
-        if (! in_array($channel, array_column(PaymentChannel::cases(), 'value'), true)) {
-            $channel = null;
-        }
-
-        $payments = $account->payments()
-            ->with(['invoice.lease.tenant', 'invoice.lease.unit'])
-            ->when($status !== null, fn ($query) => $query->where('status', $status))
-            ->when($channel !== null, fn ($query) => $query->where('channel', $channel))
-            ->when($search !== '', function ($query) use ($searchPattern): void {
-                $query->where(function ($query) use ($searchPattern): void {
-                    $query->whereRaw('LOWER(payments.number) LIKE ?', [$searchPattern])
-                        ->orWhereRaw('LOWER(reference) LIKE ?', [$searchPattern])
-                        ->orWhereRaw('LOWER(provider_reference) LIKE ?', [$searchPattern])
-                        ->orWhereHas('invoice', fn ($invoiceQuery) => $invoiceQuery
-                            ->whereRaw('LOWER(number) LIKE ?', [$searchPattern])
-                            ->orWhereHas('tenant', fn ($tenantQuery) => $tenantQuery
-                                ->whereRaw('LOWER(name) LIKE ?', [$searchPattern])));
-                });
-            })
+        $payments = $this->filteredPayments($account, $status, $channel, $search)
             ->orderByDesc('paid_on')
             ->orderByDesc('id')
             ->paginate(20)
@@ -103,6 +82,64 @@ class PaymentController extends Controller
                 'pending' => (float) $account->payments()->pending()->sum('amount'),
             ],
         ]);
+    }
+
+    /**
+     * Download the filtered payments as a PDF report.
+     */
+    public function report(Request $request, Tenancy $tenancy, PdfRenderer $pdf): Response
+    {
+        Gate::authorize('viewAny', Payment::class);
+
+        $account = $tenancy->requireAccount();
+        $status = $this->validStatus($request);
+        $channel = $this->validChannel($request);
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+
+        $payments = $this->filteredPayments($account, $status, $channel, $search)
+            ->orderByDesc('paid_on')
+            ->orderByDesc('id')
+            ->get();
+
+        return $pdf->paymentsReport($account, $payments, $search, $status, $channel);
+    }
+
+    private function validStatus(Request $request): ?string
+    {
+        $status = $request->query('status');
+
+        return in_array($status, array_column(PaymentStatus::cases(), 'value'), true) ? $status : null;
+    }
+
+    private function validChannel(Request $request): ?string
+    {
+        $channel = $request->query('channel');
+
+        return in_array($channel, array_column(PaymentChannel::cases(), 'value'), true) ? $channel : null;
+    }
+
+    /**
+     * @return Builder<Payment>
+     */
+    private function filteredPayments(Account $account, ?string $status, ?string $channel, string $search): Builder
+    {
+        $searchPattern = '%'.mb_strtolower($search).'%';
+
+        return $account->payments()->getQuery()
+            ->with(['invoice.lease.tenant', 'invoice.lease.unit'])
+            ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->when($channel !== null, fn ($query) => $query->where('channel', $channel))
+            ->when($search !== '', function ($query) use ($searchPattern): void {
+                $query->where(function ($query) use ($searchPattern): void {
+                    $query->whereRaw('LOWER(payments.number) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(reference) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(provider_reference) LIKE ?', [$searchPattern])
+                        ->orWhereHas('invoice', fn ($invoiceQuery) => $invoiceQuery
+                            ->whereRaw('LOWER(number) LIKE ?', [$searchPattern])
+                            ->orWhereHas('tenant', fn ($tenantQuery) => $tenantQuery
+                                ->whereRaw('LOWER(name) LIKE ?', [$searchPattern])));
+                });
+            });
     }
 
     /**

@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Enums\UnitStatus;
 use App\Http\Requests\StorePropertyRequest;
 use App\Http\Requests\UpdatePropertyRequest;
+use App\Models\Account;
 use App\Models\Property;
+use App\Support\PdfRenderer;
 use App\Support\Tenancy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class PropertyController extends Controller
 {
@@ -23,10 +27,54 @@ class PropertyController extends Controller
         Gate::authorize('viewAny', Property::class);
 
         $account = $tenancy->requireAccount();
-        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+        $search = $this->searchTerm($request);
+
+        $properties = $this->filteredProperties($account, $search)
+            ->latest()
+            ->latest('id')
+            ->paginate(9)
+            ->withQueryString();
+
+        return view('properties.index', [
+            'account' => $account,
+            'properties' => $properties,
+            'search' => $search,
+        ]);
+    }
+
+    /**
+     * Download the filtered properties as a PDF report.
+     */
+    public function report(Request $request, Tenancy $tenancy, PdfRenderer $pdf): Response
+    {
+        Gate::authorize('viewAny', Property::class);
+
+        $account = $tenancy->requireAccount();
+        $search = $this->searchTerm($request);
+
+        return $pdf->propertiesReport(
+            $account,
+            $this->filteredProperties($account, $search)
+                ->latest()
+                ->latest('id')
+                ->get(),
+            $search,
+        );
+    }
+
+    private function searchTerm(Request $request): string
+    {
+        return mb_substr(trim((string) $request->query('q', '')), 0, 100);
+    }
+
+    /**
+     * @return Builder<Property>
+     */
+    private function filteredProperties(Account $account, string $search): Builder
+    {
         $searchPattern = '%'.mb_strtolower($search).'%';
 
-        $properties = $account->properties()
+        return $account->properties()->getQuery()
             ->when($search !== '', function ($query) use ($searchPattern): void {
                 $query->where(function ($query) use ($searchPattern): void {
                     $query->whereRaw('LOWER(name) LIKE ?', [$searchPattern])
@@ -38,17 +86,8 @@ class PropertyController extends Controller
             ->withCount([
                 'units',
                 'units as vacant_units_count' => fn ($query) => $query->where('status', UnitStatus::Vacant),
-            ])
-            ->latest()
-            ->latest('id')
-            ->paginate(9)
-            ->withQueryString();
-
-        return view('properties.index', [
-            'account' => $account,
-            'properties' => $properties,
-            'search' => $search,
-        ]);
+                'units as occupied_units_count' => fn ($query) => $query->where('status', UnitStatus::Occupied),
+            ]);
     }
 
     /**

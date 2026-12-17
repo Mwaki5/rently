@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Enums\InvoiceStatus;
 use App\Http\Requests\StorePaymentRequest;
 use App\Http\Requests\VoidInvoiceRequest;
+use App\Models\Account;
 use App\Models\Invoice;
 use App\Support\InvoiceLedger;
 use App\Support\PdfRenderer;
 use App\Support\Tenancy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -27,15 +29,57 @@ class InvoiceController extends Controller
         Gate::authorize('viewAny', Invoice::class);
 
         $account = $this->tenancy->requireAccount();
-        $status = $request->query('status');
+        $status = $this->validStatus($request);
         $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+
+        $invoices = $this->filteredInvoices($account, $status, $search)
+            ->orderByDesc('issued_on')
+            ->orderByDesc('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('invoices.index', [
+            'account' => $account,
+            'invoices' => $invoices,
+            'search' => $search,
+            'status' => $status,
+        ]);
+    }
+
+    /**
+     * Download the filtered invoices as a PDF report.
+     */
+    public function report(Request $request, PdfRenderer $pdf): Response
+    {
+        Gate::authorize('viewAny', Invoice::class);
+
+        $account = $this->tenancy->requireAccount();
+        $status = $this->validStatus($request);
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+
+        $invoices = $this->filteredInvoices($account, $status, $search)
+            ->orderByDesc('issued_on')
+            ->orderByDesc('id')
+            ->get();
+
+        return $pdf->invoicesReport($account, $invoices, $search, $status);
+    }
+
+    private function validStatus(Request $request): ?string
+    {
+        $status = $request->query('status');
+
+        return in_array($status, array_column(InvoiceStatus::cases(), 'value'), true) ? $status : null;
+    }
+
+    /**
+     * @return Builder<Invoice>
+     */
+    private function filteredInvoices(Account $account, ?string $status, string $search): Builder
+    {
         $searchPattern = '%'.mb_strtolower($search).'%';
 
-        if (! in_array($status, array_column(InvoiceStatus::cases(), 'value'), true)) {
-            $status = null;
-        }
-
-        $invoices = $account->invoices()
+        return $account->invoices()->getQuery()
             ->with(['tenant', 'lease.unit.property'])
             ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->when($search !== '', function ($query) use ($searchPattern): void {
@@ -48,18 +92,7 @@ class InvoiceController extends Controller
                         ->orWhereHas('lease.unit.property', fn ($propertyQuery) => $propertyQuery
                             ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]));
                 });
-            })
-            ->orderByDesc('issued_on')
-            ->orderByDesc('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        return view('invoices.index', [
-            'account' => $account,
-            'invoices' => $invoices,
-            'search' => $search,
-            'status' => $status,
-        ]);
+            });
     }
 
     /**

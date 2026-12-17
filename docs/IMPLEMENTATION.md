@@ -31,8 +31,8 @@ Last updated: 2026-12-16
   issues a security-deposit invoice (when a deposit is set) plus a full first-month
   rent invoice. Owners record full or partial payments, void payments, void unpaid
   invoices, issue the next month's rent manually, and settle the deposit at
-  move-out (damages deducted, refund recorded once). Invoice and receipt PDFs are
-  generated on demand.
+  move-out (damages deducted, refund recorded once). Invoice, receipt and
+  per-resource list PDF reports are generated on demand.
 - **Payment ledger:** every receipt is tracked with a method and a collection
   channel (`manual`, `mpesa`, `bank`) plus a status (`pending`, `settled`,
   `failed`). Manual payments are recorded settled; the ledger already supports
@@ -593,16 +593,42 @@ property detail, units index and tenants index.
 
 ### PDFs
 
-- `barryvdh/laravel-dompdf` (v3.1) renders `pdf/invoice.blade.php` and
-  `pdf/receipt.blade.php` on demand from
-  `GET /invoices/{invoice}/pdf` and `GET /payments/{payment}/receipt`.
+- `barryvdh/laravel-dompdf` (v3.1) renders two kinds of documents:
+  - **Single records:** `pdf/invoice.blade.php` and `pdf/receipt.blade.php` from
+    `GET /invoices/{invoice}/pdf` (`invoices.pdf`) and
+    `GET /payments/{payment}/receipt` (`payments.receipt`).
+  - **List reports:** `pdf/reports/{properties,unit-types,units,tenants,leases,invoices,payments}.blade.php`
+    from `GET /<resource>/pdf`, named `<resource>.report`. Reports are A4
+    landscape and reuse `pdf/reports/partials/{header,summary,styles,footer}`.
 - Templates are intentionally minimal, self-contained HTML/CSS (no layout,
   Tailwind or Poppins) so DOM PDF renders them reliably.
-- Amounts use `Number::currency(..., 'en_KE')` with account currency.
+- Amounts use `App\Support\Money::format()` with the account currency. Do not use
+  `Illuminate\Support\Number::currency()` in views or PDFs: it requires the
+  `intl` extension, which is not installed on every host.
+- Reports mirror the index filters: `q` on every list, `status` on
+  leases/invoices/payments, and `channel` on payments. Invalid values are
+  normalised to `null` before the query runs, so a stale bookmark shows
+  everything instead of nothing. Downloads are generated on demand (never
+  stored) with dated names such as `invoices-report-2026-12-17.pdf`.
+- Every relation used by a report template must be eager-loaded because
+  `Model::preventLazyLoading()` is enabled outside production. Lease reports
+  additionally call `loadMissing('depositInvoice')` before `depositHeld()` and
+  eager-load `invoices` for `outstandingBalance()`.
+- `PdfRenderer::propertiesReport()`, `unitTypesReport()`, `unitsReport()`,
+  `tenantsReport()`, `leasesReport()`, `invoicesReport()` and
+  `paymentsReport()` all wrap the private `report()` helper, which sets the
+  paper size and dated filename.
 
 ### Billing routes
 
 ```
+/properties/pdf                             properties.report
+/unit-types/pdf                             unit-types.report
+/units/pdf                                  units.report
+/tenants/pdf                                tenants.report
+/leases/pdf                                 leases.report
+/invoices/pdf                               invoices.report
+/payments/pdf                               payments.report
 /leases                                     leases.index
 /leases/{lease}                             leases.show/update
 /leases/{lease}/end                         PATCH leases.end
@@ -617,6 +643,9 @@ property detail, units index and tenants index.
 /payments/{payment}/receipt                 payments.receipt
 /payments/{payment}/void                    PATCH payments.void
 ```
+
+The static `/pdf` routes are declared before the resource/show routes. Otherwise
+`/invoices/pdf` would be bound as `{invoice} = "pdf"` and return a 404.
 
 ---
 
@@ -775,6 +804,12 @@ Coverage highlights:
   payments are applied oldest due first across invoices (with the balance-after
   preview on the page), and overpaying, paying a tenant with no open balance, or
   selecting another account's tenant is rejected.
+- PDF reports (`tests/Feature/Reports/ReportPdfTest.php`): all seven resource
+  downloads return `application/pdf` with a dated filename, contain only the
+  authenticated account's rows, mirror the index search/status/channel filters,
+  ignore invalid filter values, render an empty account, and keep the active
+  filters in each index page's Download PDF link. Guest redirects and tenant-role
+  denial are covered as well.
 - Admin area access control, platform totals, account list/detail,
   approve/suspend/reactivate, user list and impersonation/return (including
   audit rows and blocked nested/repeat impersonation).
@@ -827,8 +862,9 @@ The demo seeder is for development only; do not run it in production.
    manual review.
 9. **Impersonation browse history** — only start/end and request metadata are
    stored; no action replay.
-10. **Lease agreement PDFs and tenant statements** — only invoice and receipt PDFs
-    exist.
+10. **Lease agreement PDFs and per-tenant statements** — invoice/receipt documents
+    and the resource list reports exist; lease agreements and account statements
+    do not.
 
 ---
 
@@ -871,5 +907,5 @@ The demo seeder is for development only; do not run it in production.
 | Payment ledger | `app/Support/InvoiceLedger.php` (manual + pending/settle/fail), `app/Enums/{PaymentChannel,PaymentStatus}.php` |
 | Admin area | `app/Http/Controllers/Admin/*`, `app/Models/Impersonation.php` |
 | Routes | `routes/web.php`, `routes/auth.php` |
-| UI | `resources/views/{dashboard,properties,unit-types,units,tenants,leases,invoices,admin,auth,pdf}/*`, `resources/views/components/*` |
+| UI | `resources/views/{dashboard,properties,unit-types,units,tenants,leases,invoices,admin,auth,pdf}/*`, `resources/views/pdf/reports/*`, `resources/views/components/*` |
 | Tests | `tests/Feature/*`, `tests/Unit/Support/{PhoneNumberTest,MoneyTest}.php` |

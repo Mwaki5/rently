@@ -23,9 +23,11 @@ Route::get('/', function () {
 Route::middleware(['auth', 'verified', 'role:owner', 'account.active'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
+    Route::get('properties/pdf', [PropertyController::class, 'report'])->name('properties.report');
     Route::resource('properties', PropertyController::class);
 
     Route::get('units', [UnitController::class, 'index'])->name('units.index');
+    Route::get('units/pdf', [UnitController::class, 'report'])->name('units.report');
     Route::post('units', [UnitController::class, 'storeFromIndex'])->name('units.store');
 
     Route::resource('properties.units', UnitController::class)
@@ -33,14 +35,17 @@ Route::middleware(['auth', 'verified', 'role:owner', 'account.active'])->group(f
         ->except(['index', 'show']);
 
     Route::get('unit-types', [UnitTypeController::class, 'index'])->name('unit-types.index');
+    Route::get('unit-types/pdf', [UnitTypeController::class, 'report'])->name('unit-types.report');
     Route::post('unit-types', [UnitTypeController::class, 'store'])->name('unit-types.store');
     Route::patch('unit-types/{unitType}', [UnitTypeController::class, 'update'])->name('unit-types.update');
     Route::delete('unit-types/{unitType}', [UnitTypeController::class, 'destroy'])->name('unit-types.destroy');
 
+    Route::get('tenants/pdf', [TenantController::class, 'report'])->name('tenants.report');
     Route::resource('tenants', TenantController::class)->except('show');
     Route::patch('tenants/{tenant}/end', [TenantController::class, 'end'])->name('tenants.end');
 
     Route::get('leases', [LeaseController::class, 'index'])->name('leases.index');
+    Route::get('leases/pdf', [LeaseController::class, 'report'])->name('leases.report');
     Route::get('leases/{lease}', [LeaseController::class, 'show'])->name('leases.show');
     Route::patch('leases/{lease}', [LeaseController::class, 'update'])->name('leases.update');
     Route::patch('leases/{lease}/end', [LeaseController::class, 'end'])->name('leases.end');
@@ -48,12 +53,14 @@ Route::middleware(['auth', 'verified', 'role:owner', 'account.active'])->group(f
     Route::patch('leases/{lease}/refund', [LeaseController::class, 'refund'])->name('leases.refund');
 
     Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+    Route::get('invoices/pdf', [InvoiceController::class, 'report'])->name('invoices.report');
     Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
     Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->name('invoices.pdf');
     Route::patch('invoices/{invoice}/void', [InvoiceController::class, 'void'])->name('invoices.void');
     Route::post('invoices/{invoice}/payments', [InvoiceController::class, 'storePayment'])->name('invoices.payments.store');
 
     Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
+    Route::get('payments/pdf', [PaymentController::class, 'report'])->name('payments.report');
     Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
     Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
     Route::patch('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');

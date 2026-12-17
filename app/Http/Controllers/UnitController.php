@@ -4,14 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreUnitRequest;
 use App\Http\Requests\UpdateUnitRequest;
+use App\Models\Account;
 use App\Models\Property;
 use App\Models\Unit;
 use App\Models\UnitType;
+use App\Support\PdfRenderer;
 use App\Support\Tenancy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class UnitController extends Controller
 {
@@ -24,21 +28,8 @@ class UnitController extends Controller
 
         $account = $tenancy->requireAccount();
         $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
-        $searchPattern = '%'.mb_strtolower($search).'%';
 
-        $units = $account->units()
-            ->when($search !== '', function ($query) use ($searchPattern): void {
-                $query->where(function ($query) use ($searchPattern): void {
-                    $query->whereRaw('LOWER(units.name) LIKE ?', [$searchPattern])
-                        ->orWhereHas('property', fn ($propertyQuery) => $propertyQuery
-                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]))
-                        ->orWhereHas('unitType', fn ($typeQuery) => $typeQuery
-                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]))
-                        ->orWhereHas('activeTenant', fn ($tenantQuery) => $tenantQuery
-                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]));
-                });
-            })
-            ->with(['property', 'unitType', 'activeTenant'])
+        $units = $this->filteredUnits($account, $search)
             ->latest()
             ->latest('id')
             ->paginate(12)
@@ -51,6 +42,48 @@ class UnitController extends Controller
             'properties' => $account->properties()->orderBy('name')->get(),
             'unitTypes' => $account->unitTypes()->orderBy('name')->get(),
         ]);
+    }
+
+    /**
+     * Download the filtered units as a PDF report.
+     */
+    public function report(Request $request, Tenancy $tenancy, PdfRenderer $pdf): Response
+    {
+        Gate::authorize('viewAny', Unit::class);
+
+        $account = $tenancy->requireAccount();
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+
+        return $pdf->unitsReport(
+            $account,
+            $this->filteredUnits($account, $search)
+                ->latest()
+                ->latest('id')
+                ->get(),
+            $search,
+        );
+    }
+
+    /**
+     * @return Builder<Unit>
+     */
+    private function filteredUnits(Account $account, string $search): Builder
+    {
+        $searchPattern = '%'.mb_strtolower($search).'%';
+
+        return $account->units()->getQuery()
+            ->when($search !== '', function ($query) use ($searchPattern): void {
+                $query->where(function ($query) use ($searchPattern): void {
+                    $query->whereRaw('LOWER(units.name) LIKE ?', [$searchPattern])
+                        ->orWhereHas('property', fn ($propertyQuery) => $propertyQuery
+                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]))
+                        ->orWhereHas('unitType', fn ($typeQuery) => $typeQuery
+                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]))
+                        ->orWhereHas('activeTenant', fn ($tenantQuery) => $tenantQuery
+                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern]));
+                });
+            })
+            ->with(['property', 'unitType', 'activeTenant']);
     }
 
     /**

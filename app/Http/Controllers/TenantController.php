@@ -9,14 +9,17 @@ use App\Http\Requests\UpdateTenantRequest;
 use App\Models\Account;
 use App\Models\Tenant;
 use App\Models\Unit;
+use App\Support\PdfRenderer;
 use App\Support\Tenancy;
 use App\Support\TenantLifecycle;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class TenantController extends Controller
 {
@@ -31,18 +34,8 @@ class TenantController extends Controller
 
         $account = $tenancy->requireAccount();
         $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
-        $searchPattern = '%'.mb_strtolower($search).'%';
 
-        $tenants = $account->tenants()
-            ->when($search !== '', function ($query) use ($searchPattern): void {
-                $query->where(function ($query) use ($searchPattern): void {
-                    $query->whereRaw('LOWER(tenants.name) LIKE ?', [$searchPattern])
-                        ->orWhereRaw('LOWER(phone) LIKE ?', [$searchPattern])
-                        ->orWhereRaw('LOWER(email) LIKE ?', [$searchPattern])
-                        ->orWhereRaw('LOWER(id_number) LIKE ?', [$searchPattern]);
-                });
-            })
-            ->with(['unit.property', 'unit.unitType', 'activeLease.depositInvoice', 'latestLease'])
+        $tenants = $this->filteredTenants($account, $search)
             ->orderBy('status')
             ->orderBy('name')
             ->paginate(15)
@@ -73,6 +66,43 @@ class TenantController extends Controller
             'units' => $vacantUnits,
             'unitChoices' => $unitChoices,
         ]);
+    }
+
+    /**
+     * Download the filtered tenants as a PDF report.
+     */
+    public function report(Request $request, Tenancy $tenancy, PdfRenderer $pdf): Response
+    {
+        Gate::authorize('viewAny', Tenant::class);
+
+        $account = $tenancy->requireAccount();
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+
+        $tenants = $this->filteredTenants($account, $search)
+            ->orderBy('status')
+            ->orderBy('name')
+            ->get();
+
+        return $pdf->tenantsReport($account, $tenants, $search);
+    }
+
+    /**
+     * @return Builder<Tenant>
+     */
+    private function filteredTenants(Account $account, string $search): Builder
+    {
+        $searchPattern = '%'.mb_strtolower($search).'%';
+
+        return $account->tenants()->getQuery()
+            ->when($search !== '', function ($query) use ($searchPattern): void {
+                $query->where(function ($query) use ($searchPattern): void {
+                    $query->whereRaw('LOWER(tenants.name) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(phone) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(id_number) LIKE ?', [$searchPattern]);
+                });
+            })
+            ->with(['unit.property', 'unit.unitType', 'activeLease.depositInvoice', 'latestLease']);
     }
 
     /**

@@ -313,6 +313,27 @@ The deposit cannot change while a provider collection is pending, and locks once
 - `app/Http/Controllers/Admin/*` sits under `/admin` behind `role:super_admin` and `not-impersonating`. Impersonation stores a session marker, and `PreventImpersonation` blocks admin routes while it is active.
 - `resources/views/welcome.blade.php` is self-contained (no database queries) with a theme toggle and auth-aware calls to action.
 
+### 5.11 Downloadable PDF reports
+
+Every list page — properties, unit types, units, tenants, leases, invoices and payments — has a **Download PDF** button in its page header. It produces a landscape A4 PDF that mirrors the filters currently applied to the list, so an owner can print or file a hard copy without exporting the whole account.
+
+| Page | Download URL | What the PDF contains |
+|---|---|---|
+| Properties | `GET /properties/pdf` (`properties.report`) | Property, location, and unit / vacant / occupied counts |
+| Unit types | `GET /unit-types/pdf` (`unit-types.report`) | Type, description, rent, suggested deposit, units in use |
+| Units | `GET /units/pdf` (`units.report`) | Unit, property, type, current tenant, status, monthly rent |
+| Tenants | `GET /tenants/pdf` (`tenants.report`) | Tenant, phone/email, current unit, status, move-in/out dates |
+| Leases | `GET /leases/pdf` (`leases.report`) | Tenant, unit, dates, rent, deposit held, outstanding balance |
+| Invoices | `GET /invoices/pdf` (`invoices.report`) | Number, tenant/unit, issued/due dates, status, total/paid/balance |
+| Payments | `GET /payments/pdf` (`payments.report`) | Receipt, date, tenant, method/channel, reference, status, amount |
+
+- **Filters carry over.** The button builds its link from the current query string: `q` on every list, `status` on leases/invoices/payments, and `channel` on payments. Invalid filter values are ignored (the report falls back to everything) so an old bookmark cannot produce a misleading empty report.
+- **Files are dated snapshots.** The download name includes the resource and the generation date, for example `invoices-report-2026-12-17.pdf`. A report reflects the data at the moment it was generated; it is not stored on the server.
+- **Layout.** Each report shares the same parts: account name and title, generated timestamp, filter chips, a summary row of counts or money totals, the data table, and a footer. Amounts use `App\Support\Money::format()` so they render identically on hosts without the `intl` extension.
+- **Isolation.** The queries start from `$account->...()`, exactly like the list pages, so another account's rows can never appear. Guests are redirected to login, and tenant-role users are sent back to their own area by the owner middleware.
+- **Files.** `PdfRenderer` exposes one `...Report()` method per resource and a shared private `report()` helper. The Blade templates live in `resources/views/pdf/reports/` and share `partials/header`, `partials/summary`, `partials/styles` and `partials/footer`. Every relation the template touches is eager-loaded because `Model::preventLazyLoading()` is enabled outside production; lease reports also load the deposit invoice before calling `depositHeld()`.
+- **Tests.** `tests/Feature/Reports/ReportPdfTest.php` renders all seven reports, checks the PDF content type and dated filename, proves another account's data is absent, exercises search/status/channel filters and invalid values, covers an empty account, and confirms every index button keeps the active filters.
+
 ---
 
 ## 6. Conventions you must copy

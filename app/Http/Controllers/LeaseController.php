@@ -6,17 +6,21 @@ use App\Http\Requests\EndLeaseRequest;
 use App\Http\Requests\IssueRentInvoiceRequest;
 use App\Http\Requests\RecordRefundRequest;
 use App\Http\Requests\UpdateLeaseRequest;
+use App\Models\Account;
 use App\Models\Lease;
 use App\Support\DepositSettlement;
 use App\Support\InvoiceIssuer;
 use App\Support\LeaseManager;
+use App\Support\PdfRenderer;
 use App\Support\RentSchedule;
 use App\Support\Tenancy;
 use App\Support\TenantLifecycle;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class LeaseController extends Controller
 {
@@ -30,11 +34,61 @@ class LeaseController extends Controller
         Gate::authorize('viewAny', Lease::class);
 
         $account = $this->tenancy->requireAccount();
-        $status = $request->query('status');
+        $status = $this->validStatus($request);
         $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+
+        $leases = $this->filteredLeases($account, $status, $search)
+            ->orderBy('status')
+            ->orderByDesc('starts_on')
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('leases.index', [
+            'account' => $account,
+            'leases' => $leases,
+            'status' => $status,
+            'search' => $search,
+        ]);
+    }
+
+    /**
+     * Download the filtered leases as a PDF report.
+     */
+    public function report(Request $request, PdfRenderer $pdf): Response
+    {
+        Gate::authorize('viewAny', Lease::class);
+
+        $account = $this->tenancy->requireAccount();
+        $status = $this->validStatus($request);
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+
+        $leases = $this->filteredLeases($account, $status, $search)
+            ->orderBy('status')
+            ->orderByDesc('starts_on')
+            ->orderByDesc('id')
+            ->get();
+
+        $leases->loadMissing('depositInvoice');
+
+        return $pdf->leasesReport($account, $leases, $search, $status);
+    }
+
+    private function validStatus(Request $request): ?string
+    {
+        $status = $request->query('status');
+
+        return in_array($status, ['active', 'ended'], true) ? $status : null;
+    }
+
+    /**
+     * @return Builder<Lease>
+     */
+    private function filteredLeases(Account $account, ?string $status, string $search): Builder
+    {
         $searchPattern = '%'.mb_strtolower($search).'%';
 
-        $leases = $account->leases()
+        return $account->leases()->getQuery()
             ->when($search !== '', function ($query) use ($searchPattern): void {
                 $query->where(function ($query) use ($searchPattern): void {
                     $query->whereHas('tenant', fn ($tenantQuery) => $tenantQuery
@@ -48,22 +102,7 @@ class LeaseController extends Controller
                 });
             })
             ->with(['tenant', 'unit.property', 'invoices'])
-            ->when(
-                in_array($status, ['active', 'ended'], true),
-                fn ($query) => $query->where('status', $status),
-            )
-            ->orderBy('status')
-            ->orderByDesc('starts_on')
-            ->orderByDesc('id')
-            ->paginate(15)
-            ->withQueryString();
-
-        return view('leases.index', [
-            'account' => $account,
-            'leases' => $leases,
-            'status' => $status,
-            'search' => $search,
-        ]);
+            ->when($status !== null, fn ($query) => $query->where('status', $status));
     }
 
     /**
