@@ -68,7 +68,7 @@
                                                 <button
                                                     type="button"
                                                     x-on:click="$dispatch('open-modal', 'approve-account-{{ $account->id }}')"
-                                                    class="inline-flex items-center rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500"
+                                                    class="inline-flex items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-950"
                                                 >
                                                     {{ __('Approve') }}
                                                 </button>
@@ -98,6 +98,7 @@
     @foreach ($accounts as $account)
         <x-confirm-dialog
             :name="'approve-account-'.$account->id"
+            tone="primary"
             :title="__('Approve :account?', ['account' => $account->name])"
             :description="__('The owner will be able to sign in and manage their portfolio.')"
             :action="route('admin.accounts.approve', $account)"

@@ -91,6 +91,7 @@
         @if (! $user->isSuperAdmin() && $user->account?->isActive())
             <x-confirm-dialog
                 :name="'impersonate-'.$user->id"
+                tone="primary"
                 :title="__('Impersonate :user?', ['user' => $user->name])"
                 :description="__('You will browse the application as this user. Use the banner at the top to return to admin.')"
                 :action="route('admin.users.impersonate', $user)"

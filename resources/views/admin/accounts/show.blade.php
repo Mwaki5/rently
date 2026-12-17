@@ -13,7 +13,7 @@
                     <button
                         type="button"
                         x-on:click="$dispatch('open-modal', 'account-approve')"
-                        class="inline-flex items-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500"
+                        class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-950"
                     >
                         {{ __('Approve account') }}
                     </button>
@@ -21,7 +21,7 @@
                     <button
                         type="button"
                         x-on:click="$dispatch('open-modal', 'account-reactivate')"
-                        class="inline-flex items-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500"
+                        class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-950"
                     >
                         {{ __('Reactivate account') }}
                     </button>
@@ -29,7 +29,7 @@
                     <button
                         type="button"
                         x-on:click="$dispatch('open-modal', 'account-suspend')"
-                        class="inline-flex items-center rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-500"
+                        class="inline-flex items-center rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2 dark:focus:ring-offset-gray-950"
                     >
                         {{ __('Suspend account') }}
                     </button>
@@ -153,6 +153,7 @@
     @if ($account->status === \App\Enums\AccountStatus::Pending)
         <x-confirm-dialog
             name="account-approve"
+            tone="primary"
             :title="__('Approve :account?', ['account' => $account->name])"
             :description="__('The owner will be able to sign in and manage their portfolio.')"
             :action="route('admin.accounts.approve', $account)"
@@ -162,6 +163,7 @@
     @elseif ($account->status === \App\Enums\AccountStatus::Suspended)
         <x-confirm-dialog
             name="account-reactivate"
+            tone="primary"
             :title="__('Reactivate :account?', ['account' => $account->name])"
             :description="__('The owner will be able to sign in again.')"
             :action="route('admin.accounts.reactivate', $account)"
