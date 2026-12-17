@@ -403,6 +403,12 @@ permanently unique.
 - Login uses a single `login` field. If it contains `@` it is treated as an email;
   otherwise it is normalized as a phone number.
 - Login, registration, forgot-password and reset-password have throttling.
+- Sessions use `SESSION_EXPIRE_ON_CLOSE=true` (set in `.env` / `.env.example`,
+  read by `config/session.php`): the session cookie lives only until the browser
+  is closed, while `SESSION_LIFETIME=120` remains the in-browser idle timeout.
+  The separate remember-me cookie (`remember_web_*`, 400 days) is unaffected if
+  the user ticks that checkbox. Production environments must set
+  `SESSION_EXPIRE_ON_CLOSE=true` in their env vars too.
 - Phone numbers are stored exactly as normalized. Users must sign in with the same
   form they registered with (e.g. `+254712345678` and `0712345678` are different).
   Country-aware parsing was intentionally not added to avoid assuming a country.

@@ -136,6 +136,7 @@ Route model binding runs a scoped query, so the row is invisible, Laravel throws
 - `EnsureUserHasRole` sends a signed-in user who reaches the wrong area back to `User::homeRouteName()` instead of showing a dead end.
 - `EnsureAccountIsActive` blocks suspended accounts.
 - Registration creates an active `Account`, so the owner can start immediately. Super-admins can later suspend or reactivate it; manual approval at signup is deferred.
+- `SESSION_EXPIRE_ON_CLOSE=true` makes the session cookie a browser-session cookie, so closing all browser windows requires signing in again. The 2-hour `SESSION_LIFETIME` idle timeout still applies within an open browser. Ticking **Remember me on this device** still keeps a separate 400-day cookie and bypasses this.
 
 ### 5.2 Properties
 
