@@ -48,7 +48,7 @@ Browser
 | `routes/web.php` | Every URL in the app | All owner URLs live inside one middleware group |
 | `app/Http/Controllers` | Thin orchestrators, one per resource | No business maths here |
 | `app/Http/Requests` | Validation + authorization for one action | `StoreX`, `UpdateX`, `EndX`, `VoidX` |
-| `app/Http/Middleware` | Route gates (`role`, `account.active`, `not-impersonating`) | Cross-cutting checks only |
+| `app/Http/Middleware` | Route gates (`role`, `account.active`, `not-impersonating`) and the read-only impersonation write guard | Cross-cutting checks only |
 | `app/Models` | Tables, relations, casts, small read helpers (`balance()`) | No writes that span several models |
 | `app/Models/Scopes`, `app/Models/Concerns` | The tenancy safety net | Add `BelongsToAccount` to every tenant-owned model |
 | `app/Policies` | "May this user touch this row?" | Always compare `account_id` |
@@ -129,7 +129,7 @@ Route model binding runs a scoped query, so the row is invisible, Laravel throws
 
 ### 5.1 Authentication, roles and areas
 
-**Files:** `app/Enums/UserRole.php`, `app/Http/Requests/Auth/{LoginRequest,RegisterRequest}.php`, `app/Http/Controllers/Auth/*`, `app/Http/Middleware/{EnsureUserHasRole,EnsureAccountIsActive,PreventImpersonation}.php`.
+**Files:** `app/Enums/UserRole.php`, `app/Http/Requests/Auth/{LoginRequest,RegisterRequest}.php`, `app/Http/Controllers/Auth/*`, `app/Http/Middleware/{EnsureUserHasRole,EnsureAccountIsActive,PreventImpersonation,PreventImpersonationWrites}.php`.
 
 - Three roles: `owner`, `tenant`, `super_admin`.
 - One login form accepts **email or phone**; `LoginRequest` normalises the identifier through `App\Support\PhoneNumber`.
@@ -320,6 +320,7 @@ The deposit cannot change while a provider collection is pending, and locks once
 - The guide UI lives in `resources/views/dashboard.blade.php`; setup status and step destinations are assembled by `DashboardController`. `tests/Feature/DashboardTest.php` covers the trigger, rendered guide examples, progress, dashboard stats and account isolation.
 - The super-admin **Pending approvals** page (`/admin/approvals`, `admin.approvals.index`) lists pending owner registrations oldest first with account type, owner name/email/phone and sign-up date. Each row has an **Approve** button (confirm modal, `PATCH /admin/accounts/{account}/approve`) and a **Review** link to the account detail. The dashboard's **Pending approvals** card and the Accounts page both link to it. Only super admins reach it; the admin dashboard and accounts pages paginate their lists.
 - `app/Http/Controllers/Admin/*` sits under `/admin` behind `role:super_admin` and `not-impersonating`. Impersonation stores a session marker, and `PreventImpersonation` blocks admin routes while it is active.
+- Impersonation is **read-only**: `PreventImpersonationWrites` runs on every web request and rejects any non-GET/HEAD/OPTIONS request while the session is impersonating, except **Return to admin** (`DELETE /impersonation`) and **Log out** (`POST /logout`). Mutating requests redirect back with `Impersonation is read-only. Return to your admin account to make changes.` (JSON gets a 403); direct visits to `*.create` / `*.edit` pages redirect to the target user's home with the same message, except the read-only `/profile` view. Owner screens hide create, edit, delete, pay, void, refund, end-lease/tenancy and profile-write controls during impersonation, and `/profile` shows details read-only instead of forms. The amber banner explains that changes are disabled.
 - `resources/views/welcome.blade.php` is self-contained (no database queries) with a theme toggle and auth-aware calls to action.
 
 ### 5.11 Downloadable PDF reports

@@ -12,12 +12,14 @@
                     {{ __('View properties') }}
                 </a>
 
-                <button type="button" x-on:click="$dispatch('open-modal', 'property-create')" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:shadow-none dark:focus:ring-offset-gray-950">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                    </svg>
-                    {{ __('Add property') }}
-                </button>
+                @unless (session()->has('impersonator_id'))
+                    <button type="button" x-on:click="$dispatch('open-modal', 'property-create')" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:shadow-none dark:focus:ring-offset-gray-950">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        {{ __('Add property') }}
+                    </button>
+                @endunless
             </x-page-header>
 
             <section class="flex flex-col gap-4 rounded-xl border border-indigo-100 bg-white px-4 py-3 shadow-sm shadow-slate-200/30 sm:flex-row sm:items-center sm:justify-between dark:border-indigo-950 dark:bg-gray-900 dark:shadow-none" aria-label="{{ __('Getting started') }}">
@@ -170,9 +172,11 @@
                                     </svg>
                                 </x-slot>
 
-                                <button type="button" x-on:click="$dispatch('open-modal', 'property-create')" class="inline-flex items-center rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">
-                                    {{ __('Add property') }}
-                                </button>
+                                @unless (session()->has('impersonator_id'))
+                                    <button type="button" x-on:click="$dispatch('open-modal', 'property-create')" class="inline-flex items-center rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">
+                                        {{ __('Add property') }}
+                                    </button>
+                                @endunless
                             </x-empty-state>
                         @else
                             <ul class="divide-y divide-slate-100 dark:divide-gray-800">
@@ -343,19 +347,21 @@
         </div>
     </x-modal>
 
-    <x-form-modal
-        name="property-create"
-        :title="__('Add property')"
-        :subtitle="__('Create a rental building for :account.', ['account' => $account->name])"
-        :show="old('_modal') === 'property-create'"
-    >
-        @include('properties.partials.form', [
-            'action' => route('properties.store'),
-            'method' => 'POST',
-            'submitLabel' => __('Create property'),
-            'property' => null,
-            'modal' => 'property-create',
-            'prefix' => 'dashboard-property-create',
-        ])
-    </x-form-modal>
+    @unless (session()->has('impersonator_id'))
+        <x-form-modal
+            name="property-create"
+            :title="__('Add property')"
+            :subtitle="__('Create a rental building for :account.', ['account' => $account->name])"
+            :show="old('_modal') === 'property-create'"
+        >
+            @include('properties.partials.form', [
+                'action' => route('properties.store'),
+                'method' => 'POST',
+                'submitLabel' => __('Create property'),
+                'property' => null,
+                'modal' => 'property-create',
+                'prefix' => 'dashboard-property-create',
+            ])
+        </x-form-modal>
+    @endunless
 </x-app-layout>

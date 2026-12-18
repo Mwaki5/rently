@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\PreventImpersonation;
+use App\Http\Middleware\PreventImpersonationWrites;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,7 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-         $middleware->trustProxies(at: '*');
+        $middleware->trustProxies(at: '*');
+        $middleware->web(append: [
+            PreventImpersonationWrites::class,
+        ]);
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
             'account.active' => EnsureAccountIsActive::class,

@@ -47,23 +47,27 @@
                         </a>
 
                         @can('recordPayment', $invoice)
-                            <button
-                                type="button"
-                                x-on:click="$dispatch('open-modal', 'invoice-payment')"
-                                class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 dark:shadow-none"
-                            >
-                                {{ __('Record payment') }}
-                            </button>
+                            @unless (session()->has('impersonator_id'))
+                                <button
+                                    type="button"
+                                    x-on:click="$dispatch('open-modal', 'invoice-payment')"
+                                    class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 dark:shadow-none"
+                                >
+                                    {{ __('Record payment') }}
+                                </button>
+                            @endunless
                         @endcan
 
                         @can('void', $invoice)
-                            <button
-                                type="button"
-                                x-on:click="$dispatch('open-modal', 'invoice-void')"
-                                class="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
-                            >
-                                {{ __('Void') }}
-                            </button>
+                            @unless (session()->has('impersonator_id'))
+                                <button
+                                    type="button"
+                                    x-on:click="$dispatch('open-modal', 'invoice-void')"
+                                    class="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+                                >
+                                    {{ __('Void') }}
+                                </button>
+                            @endunless
                         @endcan
                     </div>
                 </div>
@@ -196,13 +200,15 @@
                                                 @endif
 
                                                 @if ($payment->isSettled() && ! $payment->isVoided())
-                                                    <button
-                                                        type="button"
-                                                        x-on:click="$dispatch('open-modal', 'payment-void-{{ $payment->id }}')"
-                                                        class="text-sm font-medium text-rose-600 hover:text-rose-500 dark:text-rose-400"
-                                                    >
-                                                        {{ __('Void') }}
-                                                    </button>
+                                                    @unless (session()->has('impersonator_id'))
+                                                        <button
+                                                            type="button"
+                                                            x-on:click="$dispatch('open-modal', 'payment-void-{{ $payment->id }}')"
+                                                            class="text-sm font-medium text-rose-600 hover:text-rose-500 dark:text-rose-400"
+                                                        >
+                                                            {{ __('Void') }}
+                                                        </button>
+                                                    @endunless
                                                 @endif
                                             </div>
                                         </td>
@@ -220,9 +226,10 @@
         </div>
     </div>
 
-    @can('recordPayment', $invoice)
-        <x-form-modal
-            name="invoice-payment"
+    @unless (session()->has('impersonator_id'))
+        @can('recordPayment', $invoice)
+            <x-form-modal
+                name="invoice-payment"
             :title="__('Record a payment')"
             :subtitle="__('Balance due :amount.', ['amount' => \App\Support\Money::format($invoice->balance(), $account->currency, 2)])"
             :show="old('_modal') === 'invoice-payment'"
@@ -340,4 +347,5 @@
             </x-form-modal>
         @endif
     @endforeach
+    @endunless
 </x-app-layout>

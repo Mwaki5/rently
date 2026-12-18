@@ -17,16 +17,18 @@
                 </a>
 
                 @if ($tenants->isNotEmpty())
-                    <button
-                        type="button"
-                        x-on:click="$dispatch('open-modal', 'payment-create')"
-                        class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
-                    >
-                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                        {{ __('Record payment') }}
-                    </button>
+                    @unless (session()->has('impersonator_id'))
+                        <button
+                            type="button"
+                            x-on:click="$dispatch('open-modal', 'payment-create')"
+                            class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+                        >
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                            </svg>
+                            {{ __('Record payment') }}
+                        </button>
+                    @endunless
                 @endif
 
                 <a href="{{ route('leases.index') }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
@@ -138,9 +140,11 @@
                             {{ __('Clear filters') }}
                         </a>
                     @elseif ($tenants->isNotEmpty())
-                        <button type="button" x-on:click="$dispatch('open-modal', 'payment-create')" class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">
-                            {{ __('Record payment') }}
-                        </button>
+                        @unless (session()->has('impersonator_id'))
+                            <button type="button" x-on:click="$dispatch('open-modal', 'payment-create')" class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">
+                                {{ __('Record payment') }}
+                            </button>
+                        @endunless
                     @endif
                 </x-empty-state>
             @else
@@ -245,12 +249,13 @@
     </div>
 
     @if ($tenants->isNotEmpty())
-        <x-form-modal
-            name="payment-create"
-            :title="__('Record a payment')"
-            :subtitle="__('Choose the tenant and the amount paid. The oldest open invoices are cleared first.')"
-            :show="old('_modal') === 'payment-create'"
-        >
+        @unless (session()->has('impersonator_id'))
+            <x-form-modal
+                name="payment-create"
+                :title="__('Record a payment')"
+                :subtitle="__('Choose the tenant and the amount paid. The oldest open invoices are cleared first.')"
+                :show="old('_modal') === 'payment-create'"
+            >
             <form
                 method="POST"
                 action="{{ route('payments.store') }}"
@@ -382,5 +387,6 @@
                 </div>
             </form>
         </x-form-modal>
+        @endunless
     @endif
 </x-app-layout>

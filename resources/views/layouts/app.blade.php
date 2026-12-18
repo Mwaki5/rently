@@ -161,7 +161,7 @@
                     <div class="border-b border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/40">
                         <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
                             <p class="text-sm font-medium text-amber-900 dark:text-amber-200">
-                                {{ __('Viewing as :name (:role).', ['name' => $navUser?->name, 'role' => $navUser?->role?->label()]) }}
+                                {{ __('Viewing as :name (:role). Impersonation is read-only — changes are disabled.', ['name' => $navUser?->name, 'role' => $navUser?->role?->label()]) }}
                             </p>
 
                             <form method="POST" action="{{ route('impersonation.destroy') }}">

@@ -20,16 +20,18 @@
                     {{ __('View units') }}
                 </a>
 
-                <button
-                    type="button"
-                    x-on:click="$dispatch('open-modal', 'unit-type-create')"
-                    class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:shadow-none dark:focus:ring-offset-gray-950"
-                >
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                    </svg>
-                    {{ __('Add unit type') }}
-                </button>
+                @unless (session()->has('impersonator_id'))
+                    <button
+                        type="button"
+                        x-on:click="$dispatch('open-modal', 'unit-type-create')"
+                        class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:shadow-none dark:focus:ring-offset-gray-950"
+                    >
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        {{ __('Add unit type') }}
+                    </button>
+                @endunless
             </x-page-header>
 
             @if ($types->isEmpty())
@@ -44,13 +46,15 @@
                         </svg>
                     </x-slot>
 
-                    <button
-                        type="button"
-                        x-on:click="$dispatch('open-modal', 'unit-type-create')"
-                        class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
-                    >
-                        {{ __('Add unit type') }}
-                    </button>
+                    @unless (session()->has('impersonator_id'))
+                        <button
+                            type="button"
+                            x-on:click="$dispatch('open-modal', 'unit-type-create')"
+                            class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+                        >
+                            {{ __('Add unit type') }}
+                        </button>
+                    @endunless
                 </x-empty-state>
             @else
                 <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/50 dark:border-gray-800 dark:bg-gray-900 dark:shadow-none">
@@ -96,21 +100,23 @@
 
                                         <td class="whitespace-nowrap px-4 py-4 text-right text-sm sm:px-6">
                                             <div class="flex items-center justify-end gap-3">
-                                                <button
-                                                    type="button"
-                                                    x-on:click="$dispatch('open-modal', 'unit-type-edit-{{ $unitType->id }}')"
-                                                    class="font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
-                                                >
-                                                    {{ __('Edit') }}
-                                                </button>
+                                                @unless (session()->has('impersonator_id'))
+                                                    <button
+                                                        type="button"
+                                                        x-on:click="$dispatch('open-modal', 'unit-type-edit-{{ $unitType->id }}')"
+                                                        class="font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+                                                    >
+                                                        {{ __('Edit') }}
+                                                    </button>
 
-                                                <button
-                                                    type="button"
-                                                    x-on:click="$dispatch('open-modal', 'unit-type-delete-{{ $unitType->id }}')"
-                                                    class="font-medium text-rose-600 hover:text-rose-500 dark:text-rose-400"
-                                                >
-                                                    {{ __('Delete') }}
-                                                </button>
+                                                    <button
+                                                        type="button"
+                                                        x-on:click="$dispatch('open-modal', 'unit-type-delete-{{ $unitType->id }}')"
+                                                        class="font-medium text-rose-600 hover:text-rose-500 dark:text-rose-400"
+                                                    >
+                                                        {{ __('Delete') }}
+                                                    </button>
+                                                @endunless
                                             </div>
                                         </td>
                                     </tr>
@@ -127,45 +133,47 @@
         </div>
     </div>
 
-    <x-form-modal
-        name="unit-type-create"
-        :title="__('Add unit type')"
-        :subtitle="__('Set the rent and deposit once, then reuse the type on every unit.')"
-        :show="old('_modal') === 'unit-type-create'"
-    >
-        @include('unit-types.partials.form', [
-            'action' => route('unit-types.store'),
-            'method' => 'POST',
-            'submitLabel' => __('Create unit type'),
-            'unitType' => null,
-            'modal' => 'unit-type-create',
-            'prefix' => 'unit-type-create',
-        ])
-    </x-form-modal>
-
-    @foreach ($types as $unitType)
+    @unless (session()->has('impersonator_id'))
         <x-form-modal
-            :name="'unit-type-edit-'.$unitType->id"
-            :title="__('Edit unit type')"
-            :subtitle="$unitType->name"
-            :show="old('_modal') === 'unit-type-edit-'.$unitType->id"
+            name="unit-type-create"
+            :title="__('Add unit type')"
+            :subtitle="__('Set the rent and deposit once, then reuse the type on every unit.')"
+            :show="old('_modal') === 'unit-type-create'"
         >
             @include('unit-types.partials.form', [
-                'action' => route('unit-types.update', $unitType),
-                'method' => 'PATCH',
-                'submitLabel' => __('Save changes'),
-                'unitType' => $unitType,
-                'modal' => 'unit-type-edit-'.$unitType->id,
-                'prefix' => 'unit-type-edit-'.$unitType->id,
+                'action' => route('unit-types.store'),
+                'method' => 'POST',
+                'submitLabel' => __('Create unit type'),
+                'unitType' => null,
+                'modal' => 'unit-type-create',
+                'prefix' => 'unit-type-create',
             ])
         </x-form-modal>
 
-        <x-confirm-dialog
-            :name="'unit-type-delete-'.$unitType->id"
-            :title="__('Delete :type?', ['type' => $unitType->name])"
-            :description="__('Only types that no unit uses can be deleted. Change those units to another type first.')"
-            :action="route('unit-types.destroy', $unitType)"
-            :confirm-label="__('Delete unit type')"
-        />
-    @endforeach
+        @foreach ($types as $unitType)
+            <x-form-modal
+                :name="'unit-type-edit-'.$unitType->id"
+                :title="__('Edit unit type')"
+                :subtitle="$unitType->name"
+                :show="old('_modal') === 'unit-type-edit-'.$unitType->id"
+            >
+                @include('unit-types.partials.form', [
+                    'action' => route('unit-types.update', $unitType),
+                    'method' => 'PATCH',
+                    'submitLabel' => __('Save changes'),
+                    'unitType' => $unitType,
+                    'modal' => 'unit-type-edit-'.$unitType->id,
+                    'prefix' => 'unit-type-edit-'.$unitType->id,
+                ])
+            </x-form-modal>
+
+            <x-confirm-dialog
+                :name="'unit-type-delete-'.$unitType->id"
+                :title="__('Delete :type?', ['type' => $unitType->name])"
+                :description="__('Only types that no unit uses can be deleted. Change those units to another type first.')"
+                :action="route('unit-types.destroy', $unitType)"
+                :confirm-label="__('Delete unit type')"
+            />
+        @endforeach
+    @endunless
 </x-app-layout>

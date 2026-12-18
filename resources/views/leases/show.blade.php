@@ -30,43 +30,45 @@
                         </p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
-                        @if ($lease->isActive())
-                            <button
-                                type="button"
-                                x-on:click="$dispatch('open-modal', 'lease-terms')"
-                                class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
-                            >
-                                {{ __('Edit terms') }}
-                            </button>
-
-                            <form method="POST" action="{{ route('leases.rent-invoices.store', $lease) }}">
-                                @csrf
+                    @unless (session()->has('impersonator_id'))
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if ($lease->isActive())
                                 <button
-                                    type="submit"
+                                    type="button"
+                                    x-on:click="$dispatch('open-modal', 'lease-terms')"
+                                    class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+                                >
+                                    {{ __('Edit terms') }}
+                                </button>
+
+                                <form method="POST" action="{{ route('leases.rent-invoices.store', $lease) }}">
+                                    @csrf
+                                    <button
+                                        type="submit"
+                                        class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 dark:shadow-none"
+                                    >
+                                        {{ __('Issue rent invoice') }}
+                                    </button>
+                                </form>
+
+                                <button
+                                    type="button"
+                                    x-on:click="$dispatch('open-modal', 'lease-end')"
+                                    class="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+                                >
+                                    {{ __('End lease') }}
+                                </button>
+                            @elseif ((float) $lease->deposit_amount > 0 && $lease->depositHeld() > 0 && ! $lease->hasRefundBeenPaid())
+                                <button
+                                    type="button"
+                                    x-on:click="$dispatch('open-modal', 'lease-refund')"
                                     class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 dark:shadow-none"
                                 >
-                                    {{ __('Issue rent invoice') }}
+                                    {{ __('Record refund') }}
                                 </button>
-                            </form>
-
-                            <button
-                                type="button"
-                                x-on:click="$dispatch('open-modal', 'lease-end')"
-                                class="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
-                            >
-                                {{ __('End lease') }}
-                            </button>
-                        @elseif ((float) $lease->deposit_amount > 0 && $lease->depositHeld() > 0 && ! $lease->hasRefundBeenPaid())
-                            <button
-                                type="button"
-                                x-on:click="$dispatch('open-modal', 'lease-refund')"
-                                class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 dark:shadow-none"
-                            >
-                                {{ __('Record refund') }}
-                            </button>
-                        @endif
-                    </div>
+                            @endif
+                        </div>
+                    @endunless
                 </div>
 
                 @if ($lease->isActive() && $nextPeriod)
@@ -241,9 +243,10 @@
         </div>
     </div>
 
-    @if ($lease->isActive())
-        <x-form-modal
-            name="lease-terms"
+    @unless (session()->has('impersonator_id'))
+        @if ($lease->isActive())
+            <x-form-modal
+                name="lease-terms"
             :title="__('Edit lease terms')"
             :subtitle="__('Rent changes apply to future invoices. The deposit locks once a payment is recorded.')"
             :show="old('_modal') === 'lease-terms'"
@@ -439,5 +442,6 @@
                 </div>
             </form>
         </x-form-modal>
-    @endif
+        @endif
+    @endunless
 </x-app-layout>

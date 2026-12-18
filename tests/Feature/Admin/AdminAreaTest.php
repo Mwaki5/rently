@@ -1,11 +1,16 @@
 <?php
 
 use App\Enums\AccountStatus;
+use App\Http\Middleware\PreventImpersonationWrites;
 use App\Models\Account;
 use App\Models\Impersonation;
+use App\Models\Invoice;
+use App\Models\Lease;
+use App\Models\Payment;
 use App\Models\Property;
 use App\Models\Tenant;
 use App\Models\Unit;
+use App\Models\UnitType;
 use App\Models\User;
 use App\Support\Tenancy;
 
@@ -289,4 +294,183 @@ test('an owner cannot impersonate another user', function () {
 
     $this->assertAuthenticatedAs($owner);
     expect(Impersonation::count())->toBe(0);
+});
+
+test('an impersonated user cannot perform write requests', function () {
+    [$admin, $account] = adminTestContext();
+
+    $owner = User::factory()->for($account)->owner()->create();
+    $property = Property::factory()->for($account)->create(['name' => 'Existing Court']);
+
+    $asImpersonatedOwner = fn () => $this->actingAs($owner)
+        ->withSession(['impersonator_id' => $admin->id]);
+
+    $asImpersonatedOwner()
+        ->from(route('dashboard'))
+        ->post(route('properties.store'), ['name' => 'Should Not Exist'])
+        ->assertRedirect(route('dashboard'))
+        ->assertSessionHas('error', PreventImpersonationWrites::MESSAGE)
+        ->assertSessionDoesntHaveErrors();
+
+    $asImpersonatedOwner()
+        ->from(route('profile.edit'))
+        ->patch(route('profile.update'), [
+            'name' => 'Changed Name',
+            'email' => $owner->email,
+            'phone' => $owner->phone,
+        ])
+        ->assertRedirect(route('profile.edit'))
+        ->assertSessionHas('error', PreventImpersonationWrites::MESSAGE)
+        ->assertSessionDoesntHaveErrors();
+
+    $asImpersonatedOwner()
+        ->from(route('properties.show', $property))
+        ->delete(route('properties.destroy', $property))
+        ->assertRedirect(route('properties.show', $property))
+        ->assertSessionHas('error', PreventImpersonationWrites::MESSAGE);
+
+    expect(Property::withoutGlobalScopes()->where('name', 'Should Not Exist')->exists())->toBeFalse()
+        ->and(Property::withoutGlobalScopes()->whereKey($property->id)->exists())->toBeTrue()
+        ->and($owner->refresh()->name)->not->toBe('Changed Name');
+});
+
+test('impersonated sessions cannot open create or edit pages', function () {
+    [$admin, $account] = adminTestContext();
+
+    $owner = User::factory()->for($account)->owner()->create();
+
+    $this->actingAs($owner)
+        ->withSession(['impersonator_id' => $admin->id])
+        ->get(route('properties.create'))
+        ->assertRedirect(route('dashboard'))
+        ->assertSessionHas('error', PreventImpersonationWrites::MESSAGE);
+
+    $this->actingAs($owner)
+        ->withSession(['impersonator_id' => $admin->id])
+        ->get(route('profile.edit'))
+        ->assertOk()
+        ->assertSee('Impersonation is read-only')
+        ->assertDontSee('Update Password')
+        ->assertDontSee('Delete Account');
+});
+
+test('impersonated pages hide write controls while still showing data', function () {
+    [$admin, $account] = adminTestContext();
+
+    $owner = User::factory()->for($account)->owner()->create();
+    $property = Property::factory()->for($account)->create(['name' => 'Existing Court']);
+    $unit = Unit::factory()->forProperty($property)->create(['name' => 'Unit A1']);
+
+    $asImpersonatedOwner = fn () => $this->actingAs($owner)
+        ->withSession(['impersonator_id' => $admin->id]);
+
+    $asImpersonatedOwner()
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Impersonation is read-only')
+        ->assertDontSee('Add property')
+        ->assertDontSee('property-create');
+
+    $asImpersonatedOwner()
+        ->get(route('properties.index'))
+        ->assertOk()
+        ->assertSee($property->name)
+        ->assertDontSee('Add property')
+        ->assertDontSee('property-create')
+        ->assertDontSee('property-edit-'.$property->id)
+        ->assertDontSee('property-delete-'.$property->id);
+
+    $asImpersonatedOwner()
+        ->get(route('properties.show', $property))
+        ->assertOk()
+        ->assertSee($unit->name)
+        ->assertDontSee('Add unit')
+        ->assertDontSee('unit-edit-'.$unit->id)
+        ->assertDontSee('unit-delete-'.$unit->id);
+});
+
+test('impersonated billing pages hide write controls while still showing data', function () {
+    [$admin, $account] = adminTestContext();
+
+    $owner = User::factory()->for($account)->owner()->create();
+    $property = Property::factory()->for($account)->create(['name' => 'Existing Court']);
+    $unitType = UnitType::factory()->forAccount($account)->create(['name' => 'One Bedroom']);
+    $unit = Unit::factory()->forProperty($property)->ofType($unitType)->create(['name' => 'Unit B2']);
+    $tenant = Tenant::factory()->forUnit($unit)->create(['name' => 'Readonly Tenant']);
+    $lease = Lease::factory()->forTenant($tenant)->forUnit($unit)->create();
+    $invoice = Invoice::factory()->forLease($lease)->create(['number' => 'INV-READONLY-1']);
+    $payment = Payment::factory()->forInvoice($invoice)->create(['number' => 'RCT-READONLY-1']);
+
+    $asImpersonatedOwner = fn () => $this->actingAs($owner)
+        ->withSession(['impersonator_id' => $admin->id]);
+
+    $asImpersonatedOwner()
+        ->get(route('unit-types.index'))
+        ->assertOk()
+        ->assertSee($unitType->name)
+        ->assertDontSee('Add unit type')
+        ->assertDontSee('unit-type-edit-'.$unitType->id)
+        ->assertDontSee('unit-type-delete-'.$unitType->id);
+
+    $asImpersonatedOwner()
+        ->get(route('units.index'))
+        ->assertOk()
+        ->assertSee($unit->name)
+        ->assertDontSee('Add unit')
+        ->assertDontSee('unit-edit-'.$unit->id)
+        ->assertDontSee('unit-delete-'.$unit->id);
+
+    $asImpersonatedOwner()
+        ->get(route('tenants.index'))
+        ->assertOk()
+        ->assertSee($tenant->name)
+        ->assertDontSee('Add tenant')
+        ->assertDontSee('tenant-edit-'.$tenant->id)
+        ->assertDontSee('tenant-end-'.$tenant->id)
+        ->assertDontSee('tenant-delete-'.$tenant->id);
+
+    $asImpersonatedOwner()
+        ->get(route('leases.index'))
+        ->assertOk()
+        ->assertSee($tenant->name)
+        ->assertDontSee('Lease a unit');
+
+    $asImpersonatedOwner()
+        ->get(route('leases.show', $lease))
+        ->assertOk()
+        ->assertSee($tenant->name)
+        ->assertDontSee('Edit terms')
+        ->assertDontSee('Issue rent invoice')
+        ->assertDontSee('End lease')
+        ->assertDontSee('lease-terms')
+        ->assertDontSee('lease-end');
+
+    $asImpersonatedOwner()
+        ->get(route('invoices.show', $invoice))
+        ->assertOk()
+        ->assertSee($invoice->number)
+        ->assertDontSee('Record payment')
+        ->assertDontSee('invoice-payment')
+        ->assertDontSee('invoice-void')
+        ->assertDontSee('payment-void-'.$payment->id);
+
+    $asImpersonatedOwner()
+        ->get(route('payments.index'))
+        ->assertOk()
+        ->assertSee($payment->number)
+        ->assertDontSee('Record payment')
+        ->assertDontSee('payment-create');
+});
+
+test('an impersonated user can still return to admin and log out', function () {
+    [$admin, $account] = adminTestContext();
+
+    $owner = User::factory()->for($account)->owner()->create();
+
+    $this->actingAs($owner)
+        ->withSession(['impersonator_id' => $admin->id])
+        ->post(route('logout'))
+        ->assertRedirect('/');
+
+    $this->assertGuest();
 });

@@ -16,12 +16,14 @@
                     {{ __('Download PDF') }}
                 </a>
 
-                <button type="button" x-on:click="$dispatch('open-modal', 'unit-create')" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-950">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                    </svg>
-                    {{ __('Add unit') }}
-                </button>
+                @unless (session()->has('impersonator_id'))
+                    <button type="button" x-on:click="$dispatch('open-modal', 'unit-create')" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-950">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        {{ __('Add unit') }}
+                    </button>
+                @endunless
 
                 <a href="{{ route('properties.index') }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
@@ -53,9 +55,11 @@
                         </svg>
                     </x-slot>
 
-                    <button type="button" x-on:click="$dispatch('open-modal', 'unit-create')" class="inline-flex items-center rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">
-                        {{ __('Add unit') }}
-                    </button>
+                    @unless (session()->has('impersonator_id'))
+                        <button type="button" x-on:click="$dispatch('open-modal', 'unit-create')" class="inline-flex items-center rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">
+                            {{ __('Add unit') }}
+                        </button>
+                    @endunless
                 </x-empty-state>
             @else
                 <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/50 dark:border-gray-800 dark:bg-gray-900 dark:shadow-none">
@@ -99,21 +103,23 @@
                                         </td>
                                         <td class="whitespace-nowrap px-6 py-4 text-right text-sm">
                                             <div class="flex items-center justify-end gap-3">
-                                                <button
-                                                    type="button"
-                                                    x-on:click="$dispatch('open-modal', 'unit-edit-{{ $unit->id }}')"
-                                                    class="font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
-                                                >
-                                                    {{ __('Edit') }}
-                                                </button>
+                                                @unless (session()->has('impersonator_id'))
+                                                    <button
+                                                        type="button"
+                                                        x-on:click="$dispatch('open-modal', 'unit-edit-{{ $unit->id }}')"
+                                                        class="font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+                                                    >
+                                                        {{ __('Edit') }}
+                                                    </button>
 
-                                                <button
-                                                    type="button"
-                                                    x-on:click="$dispatch('open-modal', 'unit-delete-{{ $unit->id }}')"
-                                                    class="font-medium text-rose-600 hover:text-rose-500 dark:text-rose-400"
-                                                >
-                                                    {{ __('Delete') }}
-                                                </button>
+                                                    <button
+                                                        type="button"
+                                                        x-on:click="$dispatch('open-modal', 'unit-delete-{{ $unit->id }}')"
+                                                        class="font-medium text-rose-600 hover:text-rose-500 dark:text-rose-400"
+                                                    >
+                                                        {{ __('Delete') }}
+                                                    </button>
+                                                @endunless
                                             </div>
                                         </td>
                                     </tr>
@@ -130,48 +136,50 @@
         </div>
     </div>
 
-    <x-form-modal
-        name="unit-create"
-        :title="__('Add unit')"
-        :subtitle="__('Choose a property, then add a leasable room or space.')"
-        :show="old('_modal') === 'unit-create'"
-    >
-        @include('units.partials.form', [
-            'action' => route('units.store'),
-            'method' => 'POST',
-            'submitLabel' => __('Add unit'),
-            'unit' => null,
-            'modal' => 'unit-create',
-            'prefix' => 'unit-create',
-            'properties' => $properties,
-            'showPropertySelector' => true,
-            'unitTypes' => $unitTypes,
-        ])
-    </x-form-modal>
-
-    @foreach ($units as $unit)
+    @unless (session()->has('impersonator_id'))
         <x-form-modal
-            :name="'unit-edit-'.$unit->id"
-            :title="__('Edit unit')"
-            :subtitle="__(':unit in :property', ['unit' => $unit->name, 'property' => $unit->property->name])"
-            :show="old('_modal') === 'unit-edit-'.$unit->id"
+            name="unit-create"
+            :title="__('Add unit')"
+            :subtitle="__('Choose a property, then add a leasable room or space.')"
+            :show="old('_modal') === 'unit-create'"
         >
             @include('units.partials.form', [
-                'action' => route('properties.units.update', [$unit->property, $unit]),
-                'method' => 'PATCH',
-                'submitLabel' => __('Save changes'),
-                'modal' => 'unit-edit-'.$unit->id,
-                'prefix' => 'unit-edit-'.$unit->id,
+                'action' => route('units.store'),
+                'method' => 'POST',
+                'submitLabel' => __('Add unit'),
+                'unit' => null,
+                'modal' => 'unit-create',
+                'prefix' => 'unit-create',
+                'properties' => $properties,
+                'showPropertySelector' => true,
                 'unitTypes' => $unitTypes,
             ])
         </x-form-modal>
 
-        <x-confirm-dialog
-            :name="'unit-delete-'.$unit->id"
-            :title="__('Delete :unit?', ['unit' => $unit->name])"
-            :description="__('The unit will be removed from :property.', ['property' => $unit->property->name])"
-            :action="route('properties.units.destroy', [$unit->property, $unit])"
-            :confirm-label="__('Delete unit')"
-        />
-    @endforeach
+        @foreach ($units as $unit)
+            <x-form-modal
+                :name="'unit-edit-'.$unit->id"
+                :title="__('Edit unit')"
+                :subtitle="__(':unit in :property', ['unit' => $unit->name, 'property' => $unit->property->name])"
+                :show="old('_modal') === 'unit-edit-'.$unit->id"
+            >
+                @include('units.partials.form', [
+                    'action' => route('properties.units.update', [$unit->property, $unit]),
+                    'method' => 'PATCH',
+                    'submitLabel' => __('Save changes'),
+                    'modal' => 'unit-edit-'.$unit->id,
+                    'prefix' => 'unit-edit-'.$unit->id,
+                    'unitTypes' => $unitTypes,
+                ])
+            </x-form-modal>
+
+            <x-confirm-dialog
+                :name="'unit-delete-'.$unit->id"
+                :title="__('Delete :unit?', ['unit' => $unit->name])"
+                :description="__('The unit will be removed from :property.', ['property' => $unit->property->name])"
+                :action="route('properties.units.destroy', [$unit->property, $unit])"
+                :confirm-label="__('Delete unit')"
+            />
+        @endforeach
+    @endunless
 </x-app-layout>

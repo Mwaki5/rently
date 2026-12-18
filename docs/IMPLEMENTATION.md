@@ -8,7 +8,7 @@ exists today.
 For a beginner-friendly walkthrough of how each feature works and how to add a new
 one, see [`FEATURE_GUIDE.md`](FEATURE_GUIDE.md).
 
-Last updated: 2026-12-17
+Last updated: 2026-12-18
 
 ---
 
@@ -83,7 +83,7 @@ proration, taxes and recurring invoicing.
 | **Invoice** | A deposit or rent charge raised against a lease. Numbered `INV-0001/26` per account and year. |
 | **Payment** | Money received against an invoice. Numbered `RCT-0001/26` per account and year; never deleted, only voided. |
 | **Security deposit** | A refundable amount collected up front. Refund = deposit actually paid − damages, never below zero. |
-| **Impersonation** | An audited session in which a super admin browses the app as another user. |
+| **Impersonation** | An audited, read-only session in which a super admin browses the app as another user. |
 
 > **Naming warning:** avoid calling the owner-side entity "tenant". In this domain a
 > tenant is a renter. The isolation boundary is the **Account**, and the database
@@ -160,6 +160,11 @@ never inside owner-facing code or model scopes.
   login with an explanatory message. Super admins have no account and are exempt.
 - `not-impersonating` (`App\Http\Middleware\PreventImpersonation`) keeps
   impersonated sessions out of `/admin`.
+- `PreventImpersonationWrites` (appended to the `web` middleware group) makes
+  impersonation read-only: non-safe requests are rejected with an error flash
+  (or 403 for JSON), except `DELETE /impersonation` and `POST /logout`; safe
+  `*.create`/`*.edit` GET routes redirect to the target user's home. The same
+  guard skips `admin.*` so `PreventImpersonation` keeps owning admin redirects.
 - `homeRouteName()` on `App\Models\User` is the single source of truth for where
   each role lands after login: owners → `dashboard`, super admins →
   `admin.dashboard`, tenants → `profile.edit` until a tenant portal exists.
@@ -171,7 +176,12 @@ never inside owner-facing code or model scopes.
 - Each session writes an `impersonations` row (admin, target, start/end time, IP,
   user agent). Returning to admin closes `ended_at`.
 - The top bar shows a persistent amber banner and a "Return to admin" button while
-  impersonating. Nested impersonation is rejected.
+  impersonating; the banner states that impersonation is read-only and changes are
+  disabled. Nested impersonation is rejected.
+- Impersonation is read-only by default: `PreventImpersonationWrites` rejects every
+  POST/PUT/PATCH/DELETE except Return to admin and logout, and owner pages hide
+  all create/edit/delete/pay/void/refund/end actions while showing the same data.
+  `/profile` shows read-only details instead of profile, password and delete forms.
 
 ### What user input can never control
 
@@ -614,8 +624,9 @@ property detail, units index and tenants index.
 
 - All lease/invoice/payment routes live in the owner group. Policies compare
   `account_id`; another account's lease, invoice or payment returns 404.
-- Tenant users are redirected away by the role middleware. Super admins cannot
-  reach owner billing screens while impersonating.
+- Tenant users are redirected away by the role middleware. While impersonating,
+  a super admin can browse owner billing screens read-only; every write request is
+  rejected and write controls are hidden.
 
 ### PDFs
 
@@ -689,14 +700,14 @@ The static `/pdf` routes are declared before the resource/show routes. Otherwise
   from Google Fonts in both layouts, and set on `body` in `resources/css/app.css`.
 - The authenticated shell is a fixed dark sidebar plus a white top bar:
   - Sidebar: `layouts/navigation.blade.php` with `x-sidebar-link`, rendering links
-    by role — owners: Dashboard, Properties, Units, Tenants, Leases & invoices,
-    Payments; super admins: Overview, Accounts, Users. "Profile & password" and the
-    current account/role sit at the bottom.
+    by role — owners: Dashboard, Properties, Unit types, Units, Tenants, Leases,
+    Invoices, Payments; super admins: Overview, Approvals, Accounts, Users.
+    "Profile & password" and the current account/role sit at the bottom.
   - Top bar: theme toggle and a compact account menu (avatar + name + chevron).
     Email, role badge, "Profile & password" and logout live inside the dropdown
     so the bar stays uncluttered on narrow screens.
   - While impersonating, an amber banner sits under the top bar with the target
-    identity and a "Return to admin" button.
+    identity, a read-only notice and a "Return to admin" button.
   - Mobile: the sidebar is off-canvas with an Alpine-controlled backdrop and a
     hamburger in the top bar. The sidebar uses `x-cloak` to avoid a first-paint
     flash before Alpine initialises.
@@ -859,7 +870,10 @@ Coverage highlights:
 - Admin area access control, platform totals, the pending-approvals queue
   (pending-only, owner contact details, approve and then sign in), account
   list/detail, approve/suspend/reactivate, user list and impersonation/return
-  (including audit rows and blocked nested/repeat impersonation).
+  (including audit rows and blocked nested/repeat impersonation). Impersonation
+  tests also cover read-only enforcement on writes and create/edit pages, hidden
+  write controls across dashboard, properties, units, unit types, tenants, leases,
+  invoices, payments and profile, plus allowed logout and return to admin.
 - Registration creates a pending account without a session, rejects sign-in
   attempts until approval with the pending message, and ends existing sessions
   for pending accounts on the next request.
@@ -947,7 +961,7 @@ The demo seeder is for development only; do not run it in production.
 | Phone rules | `app/Support/PhoneNumber.php` |
 | Enums | `app/Enums/{AccountType,AccountStatus,UserRole,UnitStatus,TenantStatus,LeaseStatus,InvoiceType,InvoiceStatus,PaymentMethod,PaymentChannel,PaymentStatus}.php` |
 | Auth | `app/Http/Requests/Auth/{RegisterRequest,LoginRequest}.php`, `app/Http/Controllers/Auth/*` |
-| Role/status gates | `app/Http/Middleware/{EnsureUserHasRole,EnsureAccountIsActive,PreventImpersonation}.php` |
+| Role/status gates | `app/Http/Middleware/{EnsureUserHasRole,EnsureAccountIsActive,PreventImpersonation,PreventImpersonationWrites}.php` |
 | Properties/unit types/units/tenants | `app/Http/Controllers/{PropertyController,UnitTypeController,UnitController,TenantController}.php`, `app/Policies/*` |
 | Unit type pricing | `app/Support/UnitTypeManager.php` |
 | Leases/billing | `app/Http/Controllers/{LeaseController,InvoiceController,PaymentController}.php`, `app/Policies/{LeasePolicy,InvoicePolicy,PaymentPolicy}.php` |

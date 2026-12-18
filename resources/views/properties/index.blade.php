@@ -16,16 +16,18 @@
                     {{ __('Download PDF') }}
                 </a>
 
-                <button
-                    type="button"
-                    x-on:click="$dispatch('open-modal', 'property-create')"
-                    class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:shadow-none dark:focus:ring-offset-gray-950"
-                >
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                    </svg>
-                    {{ __('Add property') }}
-                </button>
+                @unless (session()->has('impersonator_id'))
+                    <button
+                        type="button"
+                        x-on:click="$dispatch('open-modal', 'property-create')"
+                        class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-200 transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:shadow-none dark:focus:ring-offset-gray-950"
+                    >
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        {{ __('Add property') }}
+                    </button>
+                @endunless
             </x-page-header>
 
             <x-list-search
@@ -47,13 +49,15 @@
                     </x-slot>
 
                     @if ($search === '')
-                    <button
-                        type="button"
-                        x-on:click="$dispatch('open-modal', 'property-create')"
-                        class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
-                    >
-                        {{ __('Add property') }}
-                    </button>
+                        @unless (session()->has('impersonator_id'))
+                            <button
+                                type="button"
+                                x-on:click="$dispatch('open-modal', 'property-create')"
+                                class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+                            >
+                                {{ __('Add property') }}
+                            </button>
+                        @endunless
                     @endif
                 </x-empty-state>
             @else
@@ -123,30 +127,32 @@
                                                     </svg>
                                                 </a>
 
-                                                <button
-                                                    type="button"
-                                                    x-on:click="$dispatch('open-modal', 'property-edit-{{ $property->id }}')"
-                                                    title="{{ __('Edit') }}"
-                                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-                                                >
-                                                    <span class="sr-only">{{ __('Edit :property', ['property' => $property->name]) }}</span>
-                                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5v5.625a2.25 2.25 0 01-2.25 2.25H5.25a2.25 2.25 0 01-2.25-2.25V6.75A2.25 2.25 0 015.25 4.5h5.625" />
-                                                    </svg>
-                                                </button>
+                                                @unless (session()->has('impersonator_id'))
+                                                    <button
+                                                        type="button"
+                                                        x-on:click="$dispatch('open-modal', 'property-edit-{{ $property->id }}')"
+                                                        title="{{ __('Edit') }}"
+                                                        class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                                                    >
+                                                        <span class="sr-only">{{ __('Edit :property', ['property' => $property->name]) }}</span>
+                                                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5v5.625a2.25 2.25 0 01-2.25 2.25H5.25a2.25 2.25 0 01-2.25-2.25V6.75A2.25 2.25 0 015.25 4.5h5.625" />
+                                                        </svg>
+                                                    </button>
 
-                                                <button
-                                                    type="button"
-                                                    x-on:click="$dispatch('open-modal', 'property-delete-{{ $property->id }}')"
-                                                    title="{{ __('Delete') }}"
-                                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 dark:text-gray-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
-                                                >
-                                                    <span class="sr-only">{{ __('Delete :property', ['property' => $property->name]) }}</span>
-                                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-                                                    </svg>
-                                                </button>
+                                                    <button
+                                                        type="button"
+                                                        x-on:click="$dispatch('open-modal', 'property-delete-{{ $property->id }}')"
+                                                        title="{{ __('Delete') }}"
+                                                        class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 dark:text-gray-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                                                    >
+                                                        <span class="sr-only">{{ __('Delete :property', ['property' => $property->name]) }}</span>
+                                                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                                        </svg>
+                                                    </button>
+                                                @endunless
                                             </div>
                                         </td>
                                     </tr>
@@ -163,44 +169,46 @@
         </div>
     </div>
 
-    <x-form-modal
-        name="property-create"
-        :title="__('Add property')"
-        :subtitle="__('Create a rental building for :account.', ['account' => $account->name])"
-        :show="old('_modal') === 'property-create'"
-    >
-        @include('properties.partials.form', [
-            'action' => route('properties.store'),
-            'method' => 'POST',
-            'submitLabel' => __('Create property'),
-            'property' => null,
-            'modal' => 'property-create',
-            'prefix' => 'property-create',
-        ])
-    </x-form-modal>
-
-    @foreach ($properties as $property)
+    @unless (session()->has('impersonator_id'))
         <x-form-modal
-            :name="'property-edit-'.$property->id"
-            :title="__('Edit property')"
-            :subtitle="$property->name"
-            :show="old('_modal') === 'property-edit-'.$property->id"
+            name="property-create"
+            :title="__('Add property')"
+            :subtitle="__('Create a rental building for :account.', ['account' => $account->name])"
+            :show="old('_modal') === 'property-create'"
         >
             @include('properties.partials.form', [
-                'action' => route('properties.update', $property),
-                'method' => 'PATCH',
-                'submitLabel' => __('Save changes'),
-                'modal' => 'property-edit-'.$property->id,
-                'prefix' => 'property-edit-'.$property->id,
+                'action' => route('properties.store'),
+                'method' => 'POST',
+                'submitLabel' => __('Create property'),
+                'property' => null,
+                'modal' => 'property-create',
+                'prefix' => 'property-create',
             ])
         </x-form-modal>
 
-        <x-confirm-dialog
-            :name="'property-delete-'.$property->id"
-            :title="__('Delete :property?', ['property' => $property->name])"
-            :description="__('This removes the property and all of its units. This cannot be undone from the interface.')"
-            :action="route('properties.destroy', $property)"
-            :confirm-label="__('Delete property')"
-        />
-    @endforeach
+        @foreach ($properties as $property)
+            <x-form-modal
+                :name="'property-edit-'.$property->id"
+                :title="__('Edit property')"
+                :subtitle="$property->name"
+                :show="old('_modal') === 'property-edit-'.$property->id"
+            >
+                @include('properties.partials.form', [
+                    'action' => route('properties.update', $property),
+                    'method' => 'PATCH',
+                    'submitLabel' => __('Save changes'),
+                    'modal' => 'property-edit-'.$property->id,
+                    'prefix' => 'property-edit-'.$property->id,
+                ])
+            </x-form-modal>
+
+            <x-confirm-dialog
+                :name="'property-delete-'.$property->id"
+                :title="__('Delete :property?', ['property' => $property->name])"
+                :description="__('This removes the property and all of its units. This cannot be undone from the interface.')"
+                :action="route('properties.destroy', $property)"
+                :confirm-label="__('Delete property')"
+            />
+        @endforeach
+    @endunless
 </x-app-layout>
