@@ -2,12 +2,15 @@
 
 namespace App\Support;
 
+use App\Enums\AuditAction;
 use App\Models\Lease;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class LeaseManager
 {
+    public function __construct(private readonly AuditLogger $audit) {}
+
     /**
      * Update the editable terms of an existing lease.
      *
@@ -39,6 +42,19 @@ class LeaseManager
             ]);
 
             app(InvoiceIssuer::class)->syncDepositInvoice($lease);
+
+            $lease->loadMissing('unit');
+
+            $this->audit->log(
+                AuditAction::LeaseUpdated,
+                (int) $lease->account_id,
+                "Updated lease terms for {$lease->unit?->name}",
+                subject: $lease,
+                properties: [
+                    'monthly_rent' => round((float) $lease->monthly_rent, 2),
+                    'deposit_amount' => round((float) $lease->deposit_amount, 2),
+                ],
+            );
 
             return $lease;
         });

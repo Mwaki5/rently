@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ApprovalController as AdminApprovalController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LeaseController;
@@ -23,6 +24,7 @@ Route::get('/', function () {
 
 Route::middleware(['auth', 'verified', 'role:owner', 'account.active'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
 
     Route::get('properties/pdf', [PropertyController::class, 'report'])->name('properties.report');
     Route::resource('properties', PropertyController::class);

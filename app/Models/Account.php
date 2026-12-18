@@ -74,4 +74,9 @@ class Account extends Model
     {
         return $this->hasMany(Payment::class);
     }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(Activity::class);
+    }
 }

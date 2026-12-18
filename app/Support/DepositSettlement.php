@@ -2,12 +2,15 @@
 
 namespace App\Support;
 
+use App\Enums\AuditAction;
 use App\Models\Lease;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class DepositSettlement
 {
+    public function __construct(private readonly AuditLogger $audit) {}
+
     /**
      * Summarise the deposit position for a given damage amount.
      *
@@ -67,6 +70,27 @@ class DepositSettlement
                 'refund_reference' => $attributes['refund_reference'] ?? null,
                 'settled_at' => now(),
             ]);
+
+            $lease->loadMissing(['tenant', 'account']);
+
+            $tenantName = $lease->tenant?->name;
+            $description = 'Recorded deposit refund of '.Money::format($refund, $lease->account?->currency);
+
+            if ($tenantName !== null) {
+                $description .= " for {$tenantName}";
+            }
+
+            $this->audit->log(
+                AuditAction::DepositRefundRecorded,
+                (int) $lease->account_id,
+                $description,
+                subject: $lease,
+                properties: [
+                    'refund_amount' => $refund,
+                    'method' => $lease->refund_method?->label(),
+                    'refunded_on' => $lease->deposit_refunded_on?->toDateString(),
+                ],
+            );
 
             return $lease;
         });

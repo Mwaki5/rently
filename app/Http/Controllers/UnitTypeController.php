@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditAction;
 use App\Http\Requests\StoreUnitTypeRequest;
 use App\Http\Requests\UpdateUnitTypeRequest;
 use App\Models\UnitType;
+use App\Support\AuditLogger;
 use App\Support\PdfRenderer;
 use App\Support\Tenancy;
 use App\Support\UnitTypeManager;
@@ -16,7 +18,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 class UnitTypeController extends Controller
 {
-    public function __construct(private readonly Tenancy $tenancy) {}
+    public function __construct(
+        private readonly Tenancy $tenancy,
+        private readonly AuditLogger $audit,
+    ) {}
 
     /**
      * Display the account's unit types.
@@ -59,9 +64,16 @@ class UnitTypeController extends Controller
      */
     public function store(StoreUnitTypeRequest $request): RedirectResponse
     {
-        $this->tenancy->requireAccount()
+        $unitType = $this->tenancy->requireAccount()
             ->unitTypes()
             ->create($request->validated());
+
+        $this->audit->log(
+            AuditAction::UnitTypeCreated,
+            (int) $unitType->account_id,
+            "Created unit type {$unitType->name}",
+            subject: $unitType,
+        );
 
         return redirect()
             ->route('unit-types.index')
@@ -73,7 +85,14 @@ class UnitTypeController extends Controller
      */
     public function update(UpdateUnitTypeRequest $request, UnitType $unitType, UnitTypeManager $manager): RedirectResponse
     {
-        $manager->update($unitType, $request->validated());
+        $unitType = $manager->update($unitType, $request->validated());
+
+        $this->audit->log(
+            AuditAction::UnitTypeUpdated,
+            (int) $unitType->account_id,
+            "Updated unit type {$unitType->name}",
+            subject: $unitType,
+        );
 
         return redirect()
             ->route('unit-types.index')
@@ -94,6 +113,13 @@ class UnitTypeController extends Controller
                 ->route('unit-types.index')
                 ->with('error', $exception->validator->errors()->first('unit_type'));
         }
+
+        $this->audit->log(
+            AuditAction::UnitTypeDeleted,
+            (int) $unitType->account_id,
+            "Deleted unit type {$unitType->name}",
+            subject: $unitType,
+        );
 
         return redirect()
             ->route('unit-types.index')

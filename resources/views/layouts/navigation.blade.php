@@ -73,6 +73,12 @@
             <x-sidebar-link :href="route('payments.index')" icon="payments" :active="request()->routeIs('payments.*')">
                 {{ __('Payments') }}
             </x-sidebar-link>
+
+            <p class="px-3 pt-5 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">{{ __('Account') }}</p>
+
+            <x-sidebar-link :href="route('audit-logs.index')" icon="clock" :active="request()->routeIs('audit-logs.*')">
+                {{ __('Audit log') }}
+            </x-sidebar-link>
         @endif
 
         <div class="my-4 border-t border-white/5" role="presentation"></div>

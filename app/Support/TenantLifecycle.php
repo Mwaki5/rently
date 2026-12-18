@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AuditAction;
 use App\Enums\LeaseStatus;
 use App\Enums\TenantStatus;
 use App\Enums\UnitStatus;
@@ -16,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 class TenantLifecycle
 {
+    public function __construct(private readonly AuditLogger $audit) {}
+
     /**
      * Create a tenant and, when a unit is chosen, start their lease.
      *
@@ -45,6 +48,14 @@ class TenantLifecycle
                 $issuer->issueDeposit($lease);
                 $issuer->issueFirstMonthRent($lease);
             }
+
+            $this->audit->log(
+                AuditAction::TenantCreated,
+                $account,
+                "Added tenant {$tenant->name}",
+                subject: $tenant,
+                properties: ['unit' => $unit?->name],
+            );
 
             return $tenant;
         });
@@ -109,6 +120,13 @@ class TenantLifecycle
                 $issuer->issueFirstMonthRent($newLease);
             }
 
+            $this->audit->log(
+                AuditAction::TenantUpdated,
+                (int) $tenant->account_id,
+                "Updated tenant {$tenant->name}",
+                subject: $tenant,
+            );
+
             return $tenant;
         });
     }
@@ -143,6 +161,14 @@ class TenantLifecycle
                 $this->closeLease($lease, $endedOn, $settlement);
             }
 
+            $this->audit->log(
+                AuditAction::TenancyEnded,
+                (int) $tenant->account_id,
+                "Ended tenancy for {$tenant->name}",
+                subject: $tenant,
+                properties: ['move_out_date' => $endedOn->toDateString()],
+            );
+
             return $tenant;
         });
     }
@@ -165,8 +191,18 @@ class TenantLifecycle
                 $this->releaseUnit($tenant);
             }
 
+            $accountId = (int) $tenant->account_id;
+            $name = $tenant->name;
+
             $tenant->leases()->delete();
             $tenant->delete();
+
+            $this->audit->log(
+                AuditAction::TenantDeleted,
+                $accountId,
+                "Deleted tenant {$name}",
+                subject: $tenant,
+            );
         });
     }
 

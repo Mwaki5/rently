@@ -49,9 +49,14 @@ Last updated: 2026-12-18
 - Account status is enforced at login and on every request; owners of
   pending/suspended accounts are signed out and see a status-specific sign-in
   message.
+- **Owner audit log:** `/audit-logs` (`audit-logs.index`) shows the signed-in
+  account's meaningful changes newest first, paginated 20 per page and read-only.
+  It uses `spatie/laravel-activitylog` v5 through an explicit `AuditLogger`
+  wrapper; tenants, other accounts and noisy read/search/PDF/login/validation/
+  internal-recalculation events stay out.
 - Role-aware sidebar: owners see Dashboard, Properties, Units, Unit types,
-  Tenants and Leases & invoices; super admins see Overview, Approvals, Accounts
-  and Users.
+  Tenants, Leases & invoices and an Account **Audit log** link; super admins see
+  Overview, Approvals, Accounts and Users.
 - Dashboard with property/unit/vacancy/tenant counts, rent collected this month,
   outstanding invoice balance and deposits held. Onboarding is a compact
   **View setup guide** trigger; the detailed progress checklist and examples are
@@ -380,6 +385,27 @@ such as `INV-0001/26` or `RCT-0001/26`.
 Columns: `id`, `account_id` (FK, cascade), `name`, `count`, `year`, timestamps.
 Unique index: `(account_id, name, year)`.
 
+### `activity_log`
+
+Used by `spatie/laravel-activitylog` v5 for the per-account owner audit log.
+Columns: `id`, `account_id` (nullable FK → `accounts`, `nullOnDelete`),
+`log_name` (indexed; `account`), `description` (text), `subject_type`/`subject_id`
+(nullable morphs), `event` (whitelisted `AuditAction` value), `causer_type`/
+`causer_id` (nullable morphs), `attribute_changes` (json, unused by Rently),
+`properties` (json metadata), timestamps. Index: `(account_id, created_at)`.
+`account_id` is nullable so logs survive account deletion and non-owner system
+events are possible; `App\Models\Activity` exposes `account()`, and the owner page
+queries only `$account->activities()`. `Activity` intentionally does **not** use
+`BelongsToAccount`, because Spatie queries and console cleanup run without a
+request context.
+
+`properties` deliberately stays small: `actor_name`, `actor_role`, optional
+`ip_address`, plus action-specific safe fields such as invoice/payment numbers,
+amounts, reasons, method/channel labels or changed field names. Passwords,
+tokens, references, raw request payloads and provider payloads are never logged.
+Explicit logging happens only at whitelisted points through
+`App\Support\AuditLogger` (no model observers or `LogsActivity` trait).
+
 ### `impersonations`
 
 `id`, `admin_id` (nullable FK → `users`), `target_user_id` (nullable FK → `users`),
@@ -690,6 +716,38 @@ property detail, units index and tenants index.
 The static `/pdf` routes are declared before the resource/show routes. Otherwise
 `/invoices/pdf` would be bound as `{invoice} = "pdf"` and return a 404.
 
+### Account audit log
+
+- `GET /audit-logs` (`audit-logs.index`, `AuditLogController@index`) sits inside
+  the owner middleware group (`auth`, `verified`, `role:owner`, `account.active`)
+  and lists `$account->activities()` newest first, paginated 20 with the query
+  string preserved. The page is read-only (only GET is routed) and has an empty
+  state and a sidebar **Audit log** link.
+- Whitelisted actions (`App\Enums\AuditAction`):
+  - Portfolio: `property.created/updated/deleted`,
+    `unit_type.created/updated/deleted`, `unit.created/updated/deleted`.
+  - Tenancy: `tenant.created/updated/deleted`, combined `tenancy.ended`,
+    `lease.updated`, `lease.refund_recorded`.
+  - Billing: `invoice.issued`, `invoice.voided`, `payment.recorded`,
+    `payment.settled`, `payment.failed`, `payment.voided`.
+  - Account/security: `account.registered`, `account.approved`,
+    `account.suspended`, `account.reactivated`, `account.deleted`,
+    `profile.updated`, `password.changed`.
+- Composite behavior: adding a tenant logs `tenant.created` plus an
+  `invoice.issued` entry for each initial invoice (deposit and first month);
+  ending a tenancy logs one `tenancy.ended` entry; internal invoice status
+  recalculations and deposit-invoice syncs add no entries. Pending collections are
+  not logged until they settle or fail.
+- Reads, searches, PDFs, validation failures, login/logout, profile no-op
+  updates and impersonation (still only in `impersonations`) create no audit
+  rows. Tests live in `tests/Feature/AuditLogTest.php`; they cover whitelisted
+  events, combined entries, account isolation, actor metadata, no secret/payload
+  leakage, pagination/empty state and read-only route.
+- Retention: rows are currently kept indefinitely. `config/activitylog.php` is
+  published with the custom `activity_model` and `default_log_name = 'account'`;
+  Spatie's `activitylog:clean` command is not scheduled until an explicit
+  retention period is chosen.
+
 ---
 
 ## 7. UI conventions
@@ -701,7 +759,8 @@ The static `/pdf` routes are declared before the resource/show routes. Otherwise
 - The authenticated shell is a fixed dark sidebar plus a white top bar:
   - Sidebar: `layouts/navigation.blade.php` with `x-sidebar-link`, rendering links
     by role — owners: Dashboard, Properties, Unit types, Units, Tenants, Leases,
-    Invoices, Payments; super admins: Overview, Approvals, Accounts, Users.
+    Invoices, Payments and Account → Audit log; super admins: Overview, Approvals,
+    Accounts, Users.
     "Profile & password" and the current account/role sit at the bottom.
   - Top bar: theme toggle and a compact account menu (avatar + name + chevron).
     Email, role badge, "Profile & password" and logout live inside the dropdown
@@ -878,6 +937,12 @@ Coverage highlights:
 - Registration creates a pending account without a session, rejects sign-in
   attempts until approval with the pending message, and ends existing sessions
   for pending accounts on the next request.
+- Audit log (`tests/Feature/AuditLogTest.php`): owner-only/read-only page and
+  empty state, portfolio/tenancy/billing/account/profile whitelisted entries,
+  combined tenant creation and tenancy ending, pending settle/fail entries,
+  actor metadata, no password/provider-payload/reference leakage, account
+  isolation, newest-first pagination, and no entries for reads, searches, PDFs,
+  validation failures, login/logout, unchanged profile updates or impersonation.
 - Dashboard stats (properties, units, occupancy rate, expected rent, active
   tenants), setup-guide trigger/examples/progress, pagination links for resource
   and detail lists, and cross-account exclusion.
@@ -967,6 +1032,7 @@ The demo seeder is for development only; do not run it in production.
 | Unit type pricing | `app/Support/UnitTypeManager.php` |
 | Leases/billing | `app/Http/Controllers/{LeaseController,InvoiceController,PaymentController}.php`, `app/Policies/{LeasePolicy,InvoicePolicy,PaymentPolicy}.php` |
 | Payment ledger | `app/Support/InvoiceLedger.php` (manual + pending/settle/fail), `app/Enums/{PaymentChannel,PaymentStatus}.php` |
+| Audit log | `app/Support/AuditLogger.php`, `app/Models/Activity.php`, `app/Enums/AuditAction.php`, `app/Http/Controllers/AuditLogController.php`, `resources/views/audit-logs/index.blade.php`, `config/activitylog.php` |
 | Admin area | `app/Http/Controllers/Admin/*`, `app/Models/Impersonation.php` |
 | Routes | `routes/web.php`, `routes/auth.php` |
 | UI | `resources/views/{dashboard,properties,unit-types,units,tenants,leases,invoices,admin,auth,pdf}/*`, `resources/views/pdf/reports/*`, `resources/views/components/*` |

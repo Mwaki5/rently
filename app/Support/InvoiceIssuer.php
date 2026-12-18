@@ -2,8 +2,10 @@
 
 namespace App\Support;
 
+use App\Enums\AuditAction;
 use App\Enums\InvoiceStatus;
 use App\Enums\InvoiceType;
+use App\Models\Account;
 use App\Models\Invoice;
 use App\Models\Lease;
 use App\Models\Unit;
@@ -13,7 +15,10 @@ use Illuminate\Validation\ValidationException;
 
 class InvoiceIssuer
 {
-    public function __construct(private DocumentNumberGenerator $numberGenerator) {}
+    public function __construct(
+        private readonly DocumentNumberGenerator $numberGenerator,
+        private readonly AuditLogger $audit,
+    ) {}
 
     /**
      * Issue the security deposit invoice if the lease requires one.
@@ -237,6 +242,20 @@ class InvoiceIssuer
             'description' => $description,
             'amount' => $amount,
         ]);
+
+        $currency = Account::query()->find($lease->account_id)?->currency ?? config('app.currency', 'KES');
+
+        $this->audit->log(
+            AuditAction::InvoiceIssued,
+            (int) $lease->account_id,
+            'Issued '.mb_strtolower($type->label())." invoice {$invoice->number} for ".Money::format((float) $amount, $currency),
+            subject: $invoice,
+            properties: [
+                'invoice' => $invoice->number,
+                'type' => $type->value,
+                'amount' => round((float) $amount, 2),
+            ],
+        );
 
         return $invoice;
     }

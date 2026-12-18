@@ -2,10 +2,12 @@
 
 namespace App\Support;
 
+use App\Enums\AuditAction;
 use App\Enums\InvoiceStatus;
 use App\Enums\InvoiceType;
 use App\Enums\PaymentChannel;
 use App\Enums\PaymentStatus;
+use App\Models\Account;
 use App\Models\Invoice;
 use App\Models\Lease;
 use App\Models\Payment;
@@ -25,7 +27,10 @@ use Illuminate\Validation\ValidationException;
  */
 class InvoiceLedger
 {
-    public function __construct(private DocumentNumberGenerator $numberGenerator) {}
+    public function __construct(
+        private readonly DocumentNumberGenerator $numberGenerator,
+        private readonly AuditLogger $audit,
+    ) {}
 
     /**
      * Record a confirmed payment entered by the owner.
@@ -191,6 +196,19 @@ class InvoiceLedger
 
             $this->recalculate($invoice);
 
+            $this->audit->log(
+                AuditAction::PaymentSettled,
+                (int) $invoice->account_id,
+                "Settled payment {$payment->number} of ".Money::format((float) $payment->amount, $this->currencyFor($invoice))." against {$invoice->number}",
+                subject: $payment,
+                properties: [
+                    'payment' => $payment->number,
+                    'invoice' => $invoice->number,
+                    'amount' => round((float) $payment->amount, 2),
+                    'channel' => $payment->channel->label(),
+                ],
+            );
+
             return $payment;
         });
     }
@@ -222,6 +240,25 @@ class InvoiceLedger
                 'failure_reason' => $reason,
                 'payload' => $this->mergePayload($payment, $payload),
             ]);
+
+            $description = "Failed payment {$payment->number}";
+
+            if (filled($reason)) {
+                $description .= " ({$reason})";
+            }
+
+            $this->audit->log(
+                AuditAction::PaymentFailed,
+                (int) $payment->account_id,
+                $description,
+                subject: $payment,
+                properties: array_filter([
+                    'payment' => $payment->number,
+                    'invoice_id' => $payment->invoice_id,
+                    'amount' => round((float) $payment->amount, 2),
+                    'reason' => $reason,
+                ], fn (mixed $value): bool => $value !== null),
+            );
 
             return $payment;
         });
@@ -295,6 +332,25 @@ class InvoiceLedger
 
             $this->recalculate($invoice);
 
+            $description = "Voided payment {$payment->number} against {$invoice->number}";
+
+            if (filled($reason)) {
+                $description .= " ({$reason})";
+            }
+
+            $this->audit->log(
+                AuditAction::PaymentVoided,
+                (int) $payment->account_id,
+                $description,
+                subject: $payment,
+                properties: array_filter([
+                    'payment' => $payment->number,
+                    'invoice' => $invoice->number,
+                    'amount' => round((float) $payment->amount, 2),
+                    'reason' => $reason,
+                ], fn (mixed $value): bool => $value !== null),
+            );
+
             return $payment;
         });
     }
@@ -331,6 +387,25 @@ class InvoiceLedger
                 'voided_at' => now(),
                 'void_reason' => $reason,
             ]);
+
+            $description = "Voided invoice {$invoice->number}";
+
+            if (filled($reason)) {
+                $description .= " ({$reason})";
+            }
+
+            $this->audit->log(
+                AuditAction::InvoiceVoided,
+                (int) $invoice->account_id,
+                $description,
+                subject: $invoice,
+                properties: array_filter([
+                    'invoice' => $invoice->number,
+                    'type' => $invoice->type->value,
+                    'amount' => round((float) $invoice->total_amount, 2),
+                    'reason' => $reason,
+                ], fn (mixed $value): bool => $value !== null),
+            );
 
             return $invoice;
         });
@@ -407,9 +482,28 @@ class InvoiceLedger
 
         if ($payment->isSettled()) {
             $this->recalculate($invoice->fresh());
+
+            $this->audit->log(
+                AuditAction::PaymentRecorded,
+                (int) $invoice->account_id,
+                "Recorded payment {$payment->number} of ".Money::format($amount, $this->currencyFor($invoice))." against {$invoice->number}",
+                subject: $payment,
+                properties: [
+                    'payment' => $payment->number,
+                    'invoice' => $invoice->number,
+                    'amount' => round($amount, 2),
+                    'method' => $payment->method->label(),
+                    'channel' => $payment->channel->label(),
+                ],
+            );
         }
 
         return $payment;
+    }
+
+    private function currencyFor(Invoice $invoice): string
+    {
+        return Account::query()->find($invoice->account_id)?->currency ?? config('app.currency', 'KES');
     }
 
     /**

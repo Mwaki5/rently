@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditAction;
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Support\AuditLogger;
 use App\Support\Tenancy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,6 +15,8 @@ use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
+    public function __construct(private readonly AuditLogger $audit) {}
+
     /**
      * Display the user's profile form.
      */
@@ -28,13 +32,31 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $user->fill($request->validated());
+
+        $changedFields = array_values(array_intersect(
+            array_keys($user->getDirty()),
+            ['name', 'email', 'phone'],
+        ));
+
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
         }
 
-        $request->user()->save();
+        $user->save();
+
+        if ($changedFields !== [] && $user->account_id !== null) {
+            $this->audit->log(
+                AuditAction::ProfileUpdated,
+                (int) $user->account_id,
+                'Updated profile ('.implode(', ', $changedFields).')',
+                subject: $user,
+                actor: $user,
+                properties: ['fields' => $changedFields],
+            );
+        }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
@@ -57,6 +79,14 @@ class ProfileController extends Controller
             $user->delete();
 
             if ($account->users()->count() === 0) {
+                $this->audit->log(
+                    AuditAction::AccountDeleted,
+                    $account,
+                    "Deleted account {$account->name}",
+                    subject: $account,
+                    actor: $user,
+                );
+
                 $account->delete();
             }
         });

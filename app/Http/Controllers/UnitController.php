@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditAction;
 use App\Http\Requests\StoreUnitRequest;
 use App\Http\Requests\UpdateUnitRequest;
 use App\Models\Account;
 use App\Models\Property;
 use App\Models\Unit;
 use App\Models\UnitType;
+use App\Support\AuditLogger;
 use App\Support\PdfRenderer;
 use App\Support\Tenancy;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +21,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class UnitController extends Controller
 {
+    public function __construct(private readonly AuditLogger $audit) {}
+
     /**
      * Display every unit in the account.
      */
@@ -135,13 +139,22 @@ class UnitController extends Controller
     {
         $type = UnitType::query()->findOrFail($request->validated('unit_type_id'));
 
-        return $property->units()->create([
+        $unit = $property->units()->create([
             'account_id' => $property->account_id,
             'name' => $request->validated('name'),
             'unit_type_id' => $type->id,
             'monthly_rent' => $type->monthly_rent,
             'description' => $request->validated('description'),
         ]);
+
+        $this->audit->log(
+            AuditAction::UnitCreated,
+            (int) $property->account_id,
+            "Created unit {$unit->name} in {$property->name}",
+            subject: $unit,
+        );
+
+        return $unit;
     }
 
     /**
@@ -181,6 +194,13 @@ class UnitController extends Controller
 
         $unit->update($attributes);
 
+        $this->audit->log(
+            AuditAction::UnitUpdated,
+            (int) $unit->account_id,
+            "Updated unit {$unit->name}",
+            subject: $unit,
+        );
+
         return redirect()
             ->route('properties.show', $property)
             ->with('success', 'Unit updated.');
@@ -198,6 +218,13 @@ class UnitController extends Controller
         }
 
         $unit->delete();
+
+        $this->audit->log(
+            AuditAction::UnitDeleted,
+            (int) $unit->account_id,
+            "Deleted unit {$unit->name}",
+            subject: $unit,
+        );
 
         return redirect()
             ->route('properties.show', $property)

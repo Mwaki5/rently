@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditAction;
 use App\Enums\UnitStatus;
 use App\Http\Requests\StorePropertyRequest;
 use App\Http\Requests\UpdatePropertyRequest;
 use App\Models\Account;
 use App\Models\Property;
+use App\Support\AuditLogger;
 use App\Support\PdfRenderer;
 use App\Support\Tenancy;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +21,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class PropertyController extends Controller
 {
+    public function __construct(private readonly AuditLogger $audit) {}
+
     /**
      * Display a listing of the account's properties.
      */
@@ -111,6 +115,13 @@ class PropertyController extends Controller
             ->properties()
             ->create($request->validated());
 
+        $this->audit->log(
+            AuditAction::PropertyCreated,
+            (int) $property->account_id,
+            "Created property {$property->name}",
+            subject: $property,
+        );
+
         return redirect()
             ->route('properties.show', $property)
             ->with('success', 'Property created.');
@@ -173,6 +184,13 @@ class PropertyController extends Controller
     {
         $property->update($request->validated());
 
+        $this->audit->log(
+            AuditAction::PropertyUpdated,
+            (int) $property->account_id,
+            "Updated property {$property->name}",
+            subject: $property,
+        );
+
         return redirect()
             ->route('properties.show', $property)
             ->with('success', 'Property updated.');
@@ -193,6 +211,13 @@ class PropertyController extends Controller
             $property->units()->delete();
             $property->delete();
         });
+
+        $this->audit->log(
+            AuditAction::PropertyDeleted,
+            (int) $property->account_id,
+            "Deleted property {$property->name}",
+            subject: $property,
+        );
 
         return redirect()
             ->route('properties.index')
