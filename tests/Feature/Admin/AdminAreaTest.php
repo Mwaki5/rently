@@ -224,6 +224,38 @@ test('a super admin can screen every user on the platform', function () {
         ->assertSee($account->name);
 });
 
+test('a super admin can search users by name, email, phone or account', function () {
+    [$admin, $account] = adminTestContext();
+    $account->update(['name' => 'Searchable Holdings']);
+
+    $owner = User::factory()->for($account)->owner()->create([
+        'name' => 'Morgan Searchable',
+        'email' => 'morgan@example.test',
+        'phone' => '+254700001234',
+    ]);
+
+    $otherAccount = Account::factory()->create(['name' => 'Quiet Portfolio']);
+    $other = User::factory()->for($otherAccount)->tenant()->create(['name' => 'Alex Other']);
+
+    foreach (['morgan searchable', 'MORGAN@EXAMPLE.TEST', '+254700001234', 'searchable holdings'] as $term) {
+        $this->actingAs($admin)
+            ->get(route('admin.users.index', ['q' => $term]))
+            ->assertOk()
+            ->assertSee($owner->name)
+            ->assertDontSee($other->name)
+            ->assertViewHas('users', fn ($users): bool => $users->total() === 1
+                && $users->pluck('id')->all() === [$owner->id]);
+    }
+
+    $this->actingAs($admin)
+        ->get(route('admin.users.index', ['q' => 'no such user']))
+        ->assertOk()
+        ->assertSee('No users match your search')
+        ->assertDontSee($owner->name)
+        ->assertDontSee($other->name)
+        ->assertViewHas('users', fn ($users): bool => $users->total() === 0);
+});
+
 test('a super admin can impersonate an owner and return to admin', function () {
     [$admin, $account] = adminTestContext();
 

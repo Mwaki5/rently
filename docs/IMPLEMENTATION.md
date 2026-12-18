@@ -44,8 +44,8 @@ Last updated: 2026-12-18
   lease, its deposit and its invoices; the deposit is only locked once a payment is
   recorded.
 - Super-admin area at `/admin`: platform totals, a pending-approvals queue,
-  account list/detail, approve/suspend/reactivate actions, a users list and
-  audited **impersonation**.
+  account list/detail, approve/suspend/reactivate actions, a searchable users
+  list and audited **impersonation**.
 - Account status is enforced at login and on every request; owners of
   pending/suspended accounts are signed out and see a status-specific sign-in
   message.
@@ -869,7 +869,8 @@ Coverage highlights:
   `LeaseBillingTest`.
 - Admin area access control, platform totals, the pending-approvals queue
   (pending-only, owner contact details, approve and then sign in), account
-  list/detail, approve/suspend/reactivate, user list and impersonation/return
+  list/detail, approve/suspend/reactivate, user list search (name, email, phone
+  and account name, including empty results) and impersonation/return
   (including audit rows and blocked nested/repeat impersonation). Impersonation
   tests also cover read-only enforcement on writes and create/edit pages, hidden
   write controls across dashboard, properties, units, unit types, tenants, leases,
