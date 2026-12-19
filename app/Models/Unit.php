@@ -56,6 +56,11 @@ class Unit extends Model
         return $this->hasMany(Lease::class);
     }
 
+    public function maintenanceRequests(): HasMany
+    {
+        return $this->hasMany(MaintenanceRequest::class);
+    }
+
     /**
      * Get the attributes that should be cast.
      *

@@ -30,8 +30,16 @@
                         </p>
                     </div>
 
-                    @unless (session()->has('impersonator_id'))
-                        <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a
+                            href="{{ route('leases.agreement', $lease) }}"
+                            data-no-page-loading
+                            class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+                        >
+                            {{ __('Download agreement') }}
+                        </a>
+
+                        @unless (session()->has('impersonator_id'))
                             @if ($lease->isActive())
                                 <button
                                     type="button"
@@ -67,8 +75,8 @@
                                     {{ __('Record refund') }}
                                 </button>
                             @endif
-                        </div>
-                    @endunless
+                        @endunless
+                    </div>
                 </div>
 
                 @if ($lease->isActive() && $nextPeriod)

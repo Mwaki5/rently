@@ -9,8 +9,20 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['type', 'name', 'currency', 'status', 'approved_at'])]
+#[Fillable([
+    'type',
+    'name',
+    'phone',
+    'email',
+    'address',
+    'registration_number',
+    'logo_path',
+    'currency',
+    'status',
+    'approved_at',
+])]
 class Account extends Model
 {
     /** @use HasFactory<AccountFactory> */
@@ -78,5 +90,45 @@ class Account extends Model
     public function activities(): HasMany
     {
         return $this->hasMany(Activity::class);
+    }
+
+    public function maintenanceRequests(): HasMany
+    {
+        return $this->hasMany(MaintenanceRequest::class);
+    }
+
+    /**
+     * Return the account logo as a data URI so PDF rendering never depends on a public URL.
+     */
+    public function logoDataUri(): ?string
+    {
+        if (blank($this->logo_path)) {
+            return null;
+        }
+
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($this->logo_path)) {
+            return null;
+        }
+
+        $mime = $disk->mimeType($this->logo_path) ?: 'image/png';
+
+        return 'data:'.$mime.';base64,'.base64_encode($disk->get($this->logo_path));
+    }
+
+    /**
+     * Contact lines shown on documents and PDF reports.
+     *
+     * @return array<int, string>
+     */
+    public function documentContactLines(): array
+    {
+        return array_values(array_filter([
+            $this->address,
+            $this->phone,
+            $this->email,
+            $this->registration_number ? __('Registration: :number', ['number' => $this->registration_number]) : null,
+        ], fn (?string $line): bool => filled($line)));
     }
 }

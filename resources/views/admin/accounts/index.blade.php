@@ -14,11 +14,65 @@
                 </a>
             </x-page-header>
 
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    @foreach ($statuses as $statusOption)
+                        <a
+                            href="{{ route('admin.accounts.index', array_filter(['status' => $statusOption->value, 'type' => $type, 'q' => $search], fn ($value): bool => $value !== null && $value !== '')) }}"
+                            @class([
+                                'inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-medium transition',
+                                'bg-slate-900 text-white dark:bg-gray-100 dark:text-gray-900' => $status === $statusOption->value,
+                                'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800' => $status !== $statusOption->value,
+                            ])
+                        >
+                            {{ $statusOption->label() }}
+                        </a>
+                    @endforeach
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    @foreach ($types as $typeOption)
+                        <a
+                            href="{{ route('admin.accounts.index', array_filter(['type' => $typeOption->value, 'status' => $status, 'q' => $search], fn ($value): bool => $value !== null && $value !== '')) }}"
+                            @class([
+                                'inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-medium transition',
+                                'bg-indigo-600 text-white' => $type === $typeOption->value,
+                                'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800' => $type !== $typeOption->value,
+                            ])
+                        >
+                            {{ $typeOption->label() }}
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <x-list-search
+                    :action="route('admin.accounts.index')"
+                    :value="$search"
+                    :filters="['status' => $status, 'type' => $type]"
+                    input-id="admin-account-search"
+                    :placeholder="__('Account, owner, email or phone')"
+                />
+
+                @if ($status !== null || $type !== null || $search !== '')
+                    <a href="{{ route('admin.accounts.index') }}" class="text-sm font-medium text-slate-600 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400">
+                        {{ __('Clear filters') }}
+                    </a>
+                @endif
+            </div>
+
             @if ($accounts->isEmpty())
                 <x-empty-state
-                    :title="__('No accounts yet')"
-                    :description="__('Accounts created through signup will appear here.')"
-                />
+                    :title="$search !== '' || $status !== null || $type !== null ? __('No accounts match these filters') : __('No accounts yet')"
+                    :description="$search !== '' || $status !== null || $type !== null ? __('Try a different search, status or account type.') : __('Accounts created through signup will appear here.')"
+                >
+                    @if ($search !== '' || $status !== null || $type !== null)
+                        <a href="{{ route('admin.accounts.index') }}" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
+                            {{ __('Clear filters') }}
+                        </a>
+                    @endif
+                </x-empty-state>
             @else
                 <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/50 dark:border-gray-800 dark:bg-gray-900 dark:shadow-none">
                     <div class="overflow-x-auto">

@@ -37,6 +37,16 @@
             <x-sidebar-link :href="route('admin.users.index')" icon="tenants" :active="request()->routeIs('admin.users.*')">
                 {{ __('Users') }}
             </x-sidebar-link>
+
+            <p class="px-3 pt-5 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">{{ __('Oversight') }}</p>
+
+            <x-sidebar-link :href="route('admin.audit-logs.index')" icon="clock" :active="request()->routeIs('admin.audit-logs.*')">
+                {{ __('Audit log') }}
+            </x-sidebar-link>
+
+            <x-sidebar-link :href="route('admin.impersonations.index')" icon="shield" :active="request()->routeIs('admin.impersonations.*')">
+                {{ __('Impersonations') }}
+            </x-sidebar-link>
         @elseif ($navUser?->isOwner())
             <x-sidebar-link :href="route('dashboard')" icon="dashboard" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
@@ -66,6 +76,10 @@
                 {{ __('Leases') }}
             </x-sidebar-link>
 
+            <x-sidebar-link :href="route('maintenance-requests.index')" icon="wrench" :active="request()->routeIs('maintenance-requests.*')">
+                {{ __('Maintenance') }}
+            </x-sidebar-link>
+
             <x-sidebar-link :href="route('invoices.index')" icon="invoice" :active="request()->routeIs('invoices.*')">
                 {{ __('Invoices') }}
             </x-sidebar-link>
@@ -75,6 +89,10 @@
             </x-sidebar-link>
 
             <p class="px-3 pt-5 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">{{ __('Account') }}</p>
+
+            <x-sidebar-link :href="route('account.settings.edit')" icon="settings" :active="request()->routeIs('account.settings.*')">
+                {{ __('Account settings') }}
+            </x-sidebar-link>
 
             <x-sidebar-link :href="route('audit-logs.index')" icon="clock" :active="request()->routeIs('audit-logs.*')">
                 {{ __('Audit log') }}

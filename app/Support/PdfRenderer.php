@@ -46,6 +46,20 @@ class PdfRenderer
             ->download("receipt-{$filenameNumber}.pdf");
     }
 
+    public function leaseAgreement(Account $account, Lease $lease): Response
+    {
+        $lease->loadMissing(['tenant', 'unit.property', 'unit.unitType', 'depositInvoice']);
+
+        return Pdf::loadView('pdf.lease-agreement', [
+            'account' => $account,
+            'lease' => $lease,
+            'tenant' => $lease->tenant,
+            'unit' => $lease->unit,
+        ])
+            ->setPaper('a4')
+            ->download("lease-agreement-{$lease->id}.pdf");
+    }
+
     /**
      * Download the account's properties as a printed report.
      *

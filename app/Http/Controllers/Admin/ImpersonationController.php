@@ -8,9 +8,43 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class ImpersonationController extends Controller
 {
+    /**
+     * Display the history of admin impersonation sessions.
+     */
+    public function index(Request $request): View
+    {
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+        $searchPattern = '%'.mb_strtolower($search).'%';
+
+        $impersonations = Impersonation::query()
+            ->with(['admin', 'targetUser.account'])
+            ->when($search !== '', function ($query) use ($searchPattern): void {
+                $query->where(function ($query) use ($searchPattern): void {
+                    $query->whereHas('admin', fn ($adminQuery) => $adminQuery
+                        ->whereRaw('LOWER(name) LIKE ?', [$searchPattern])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$searchPattern]))
+                        ->orWhereHas('targetUser', fn ($targetQuery) => $targetQuery
+                            ->whereRaw('LOWER(name) LIKE ?', [$searchPattern])
+                            ->orWhereRaw('LOWER(email) LIKE ?', [$searchPattern])
+                            ->orWhereHas('account', fn ($accountQuery) => $accountQuery
+                                ->whereRaw('LOWER(name) LIKE ?', [$searchPattern])));
+                });
+            })
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.impersonations.index', [
+            'impersonations' => $impersonations,
+            'search' => $search,
+        ]);
+    }
+
     /**
      * Start viewing the application as another user.
      */

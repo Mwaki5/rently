@@ -6,16 +6,55 @@
                 :subtitle="__('Review changes made in this account, newest first.')"
             />
 
+            <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-200/50 dark:border-gray-800 dark:bg-gray-900 dark:shadow-none sm:p-5">
+                @php($hasFilters = $action !== null || $from !== null || $to !== null)
+                <form method="GET" action="{{ route('audit-logs.index') }}" class="flex flex-wrap items-end gap-3">
+                    <div>
+                        <label for="audit-action" class="block text-xs font-semibold text-slate-500 dark:text-gray-400">{{ __('Action') }}</label>
+                        <x-select-input id="audit-action" name="action" class="mt-1 block w-full text-sm">
+                            <option value="">{{ __('All actions') }}</option>
+                            @foreach ($actions as $actionOption)
+                                <option value="{{ $actionOption->value }}" @selected($action === $actionOption->value)>{{ $actionOption->label() }}</option>
+                            @endforeach
+                        </x-select-input>
+                    </div>
+
+                    <div>
+                        <label for="audit-from" class="block text-xs font-semibold text-slate-500 dark:text-gray-400">{{ __('From') }}</label>
+                        <x-text-input id="audit-from" name="from" type="date" :value="$from" class="mt-1 block w-full py-1.5 text-sm" />
+                    </div>
+
+                    <div>
+                        <label for="audit-to" class="block text-xs font-semibold text-slate-500 dark:text-gray-400">{{ __('To') }}</label>
+                        <x-text-input id="audit-to" name="to" type="date" :value="$to" class="mt-1 block w-full py-1.5 text-sm" />
+                    </div>
+
+                    <x-secondary-button type="submit">{{ __('Apply filters') }}</x-secondary-button>
+
+                    @if ($hasFilters)
+                        <a href="{{ route('audit-logs.index') }}" class="pb-2 text-sm font-medium text-slate-600 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400">
+                            {{ __('Clear filters') }}
+                        </a>
+                    @endif
+                </form>
+            </div>
+
             @if ($activities->isEmpty())
                 <x-empty-state
-                    :title="__('No activity yet')"
-                    :description="__('Changes made in this account will appear here.')"
+                    :title="$hasFilters ? __('No activity matches these filters') : __('No activity yet')"
+                    :description="$hasFilters ? __('Try a different action or date range.') : __('Changes made in this account will appear here.')"
                 >
                     <x-slot name="icon">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                     </x-slot>
+
+                    @if ($hasFilters)
+                        <a href="{{ route('audit-logs.index') }}" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800">
+                            {{ __('Clear filters') }}
+                        </a>
+                    @endif
                 </x-empty-state>
             @else
                 <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/50 dark:border-gray-800 dark:bg-gray-900 dark:shadow-none">

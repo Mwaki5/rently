@@ -30,6 +30,12 @@
         vertical-align: top;
     }
 
+    .logo {
+        max-height: 40px;
+        max-width: 130px;
+        margin-bottom: 4px;
+    }
+
     .brand {
         font-size: 16px;
         font-weight: bold;

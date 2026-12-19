@@ -147,6 +147,60 @@
                     @endif
                 </div>
             </section>
+            <section class="rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/50 dark:border-gray-800 dark:bg-gray-900 dark:shadow-none">
+                <div class="border-b border-slate-100 px-6 py-5 dark:border-gray-800">
+                    <h2 class="text-base font-semibold text-gray-900 dark:text-gray-100">{{ __('Audit log') }}</h2>
+                    <p class="mt-1 text-sm text-slate-500 dark:text-gray-400">{{ __('Meaningful changes recorded for this account.') }}</p>
+                </div>
+
+                <div class="p-6">
+                    @if ($activities->isEmpty())
+                        <p class="text-sm text-slate-500 dark:text-gray-400">{{ __('No activity recorded yet.') }}</p>
+                    @else
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-200 dark:divide-gray-800">
+                                <thead class="bg-slate-50/80 dark:bg-gray-800/50">
+                                    <tr>
+                                        <th scope="col" class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:px-4 dark:text-gray-400">{{ __('When') }}</th>
+                                        <th scope="col" class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:px-4 dark:text-gray-400">{{ __('Who') }}</th>
+                                        <th scope="col" class="hidden px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:px-4 md:table-cell dark:text-gray-400">{{ __('Action') }}</th>
+                                        <th scope="col" class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:px-4 dark:text-gray-400">{{ __('Details') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-gray-800">
+                                    @foreach ($activities as $activity)
+                                        <tr class="transition hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
+                                            <td class="whitespace-nowrap px-3 py-4 text-sm text-slate-600 sm:px-4 dark:text-gray-300">
+                                                {{ $activity->created_at?->format('j M Y, H:i') }}
+                                            </td>
+                                            <td class="px-3 py-4 sm:px-4">
+                                                <div class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ $activity->actorName() }}</div>
+                                                @if ($activity->actorRole())
+                                                    <div class="mt-0.5 text-xs text-slate-500 dark:text-gray-400">{{ $activity->actorRole() }}</div>
+                                                @endif
+                                            </td>
+                                            <td class="hidden whitespace-nowrap px-3 py-4 sm:px-4 md:table-cell">
+                                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-gray-800 dark:text-gray-300">
+                                                    {{ $activity->actionLabel() }}
+                                                </span>
+                                            </td>
+                                            <td class="px-3 py-4 text-sm text-slate-700 sm:px-4 dark:text-gray-300">
+                                                <span class="md:hidden">{{ $activity->actionLabel() }}: </span>{{ $activity->description }}
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        @if ($activities->hasPages())
+                            <div class="mt-4 border-t border-slate-100 pt-4 dark:border-gray-800">
+                                {{ $activities->links() }}
+                            </div>
+                        @endif
+                    @endif
+                </div>
+            </section>
         </div>
     </div>
 

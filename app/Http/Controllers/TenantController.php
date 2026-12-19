@@ -138,6 +138,34 @@ class TenantController extends Controller
     }
 
     /**
+     * Display one tenant with their profile, unit and occupancy history.
+     */
+    public function show(Tenant $tenant, Tenancy $tenancy): View
+    {
+        Gate::authorize('view', $tenant);
+
+        $tenant->load([
+            'unit.property',
+            'unit.unitType',
+            'leases' => fn ($query) => $query
+                ->with(['unit.property', 'unit.unitType', 'depositInvoice'])
+                ->orderByDesc('starts_on')
+                ->orderByDesc('id'),
+        ]);
+
+        return view('tenants.show', [
+            'account' => $tenancy->requireAccount(),
+            'tenant' => $tenant,
+            'leases' => $tenant->leases,
+            'maintenanceRequests' => $tenant->maintenanceRequests()
+                ->with('unit')
+                ->latest('id')
+                ->limit(5)
+                ->get(),
+        ]);
+    }
+
+    /**
      * Show the form for editing the tenant.
      */
     public function edit(Tenant $tenant, Tenancy $tenancy): View

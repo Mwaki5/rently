@@ -68,6 +68,11 @@ class Tenant extends Model
         return $this->hasMany(Invoice::class);
     }
 
+    public function maintenanceRequests(): HasMany
+    {
+        return $this->hasMany(MaintenanceRequest::class);
+    }
+
     /**
      * Limit the query to tenants who currently occupy a unit.
      */

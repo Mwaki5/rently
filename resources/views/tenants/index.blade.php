@@ -78,7 +78,7 @@
                                 @foreach ($tenants as $tenant)
                                     <tr class="transition hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
                                         <td class="px-3 py-4 sm:px-6">
-                                            <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ $tenant->name }}</div>
+                                            <a href="{{ route('tenants.show', $tenant) }}" class="text-sm font-semibold text-gray-900 hover:text-indigo-600 dark:text-gray-100 dark:hover:text-indigo-400">{{ $tenant->name }}</a>
                                             <div class="mt-0.5 text-xs text-slate-500 dark:text-gray-400">
                                                 {{ collect([$tenant->phone, $tenant->email])->filter()->implode(' · ') }}
                                             </div>

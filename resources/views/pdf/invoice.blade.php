@@ -24,6 +24,8 @@
 
         .header td { vertical-align: top; }
 
+        .logo { max-height: 46px; max-width: 150px; margin-bottom: 6px; }
+
         .brand { font-size: 20px; font-weight: bold; color: #4f46e5; }
 
         .muted { color: #6b7280; font-size: 11px; }
@@ -146,8 +148,17 @@
     <table class="header">
         <tr>
             <td>
+                @php
+                    $logo = $account->logoDataUri();
+                @endphp
+                @if ($logo)
+                    <img src="{{ $logo }}" alt="" class="logo">
+                @endif
                 <div class="brand">{{ $account->name }}</div>
                 <div class="muted">{{ __('Rental invoice') }}</div>
+                @foreach ($account->documentContactLines() as $line)
+                    <div class="muted">{{ $line }}</div>
+                @endforeach
             </td>
             <td>
                 <div class="doc-title">{{ $invoice->type === \App\Enums\InvoiceType::Deposit ? __('Deposit invoice') : __('Rent invoice') }}</div>

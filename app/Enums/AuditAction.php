@@ -37,6 +37,11 @@ enum AuditAction: string
     case AccountSuspended = 'account.suspended';
     case AccountReactivated = 'account.reactivated';
     case AccountDeleted = 'account.deleted';
+    case AccountSettingsUpdated = 'account.settings_updated';
+
+    case MaintenanceRequestCreated = 'maintenance_request.created';
+    case MaintenanceRequestUpdated = 'maintenance_request.updated';
+    case MaintenanceRequestDeleted = 'maintenance_request.deleted';
 
     case ProfileUpdated = 'profile.updated';
     case PasswordChanged = 'password.changed';
@@ -70,6 +75,10 @@ enum AuditAction: string
             self::AccountSuspended => 'Suspended account',
             self::AccountReactivated => 'Reactivated account',
             self::AccountDeleted => 'Deleted account',
+            self::AccountSettingsUpdated => 'Updated account settings',
+            self::MaintenanceRequestCreated => 'Logged maintenance request',
+            self::MaintenanceRequestUpdated => 'Updated maintenance request',
+            self::MaintenanceRequestDeleted => 'Deleted maintenance request',
             self::ProfileUpdated => 'Updated profile',
             self::PasswordChanged => 'Changed password',
         };

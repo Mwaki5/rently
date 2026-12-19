@@ -159,6 +159,18 @@ class LeaseController extends Controller
     }
 
     /**
+     * Download the tenancy agreement for a lease.
+     */
+    public function agreement(Lease $lease, PdfRenderer $pdf): Response
+    {
+        Gate::authorize('view', $lease);
+
+        $lease->loadMissing(['tenant', 'unit.property', 'unit.unitType', 'depositInvoice']);
+
+        return $pdf->leaseAgreement($this->tenancy->requireAccount(), $lease);
+    }
+
+    /**
      * Update the editable terms of the lease.
      */
     public function update(UpdateLeaseRequest $request, Lease $lease, LeaseManager $manager): RedirectResponse
