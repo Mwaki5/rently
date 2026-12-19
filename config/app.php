@@ -31,6 +31,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Force HTTPS
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, all generated URLs (assets, routes and redirects) use the
+    | HTTPS scheme regardless of the scheme reported by an upstream proxy.
+    | This defaults to on in production so asset URLs are not blocked as
+    | mixed content when the app runs behind a TLS-terminating proxy.
+    |
+    */
+
+    'force_https' => filter_var(
+        env('APP_FORCE_HTTPS', env('APP_ENV', 'production') === 'production'),
+        FILTER_VALIDATE_BOOLEAN,
+    ),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |

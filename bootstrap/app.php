@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\ForceHttps;
 use App\Http\Middleware\PreventImpersonation;
 use App\Http\Middleware\PreventImpersonationWrites;
 use App\Http\Middleware\SecurityHeaders;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->replace(BaseTrustedProxies::class, TrustedProxies::class);
+        $middleware->append(ForceHttps::class);
         $middleware->append(SecurityHeaders::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureUserHasRole::class);
         $middleware->web(append: [
